@@ -92,6 +92,9 @@
     <ClInclude Include="vp_entity_binary_io.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="vp_point_binary_io.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="vp_layer_record.h">
       <Filter>Header Files</Filter>
     </ClInclude>

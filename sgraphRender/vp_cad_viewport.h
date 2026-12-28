@@ -356,6 +356,17 @@ class VpCadViewport final : public QOpenGLWidget, protected QOpenGLFunctions
     void keyPressEvent(QKeyEvent* event) override;
 
   private:
+    // 切换工具和取消命令时共用的输入状态清理。
+    void resetCommandInput();
+    // 鼠标移动时需要刷新的工具。
+    static bool toolHasCursorPreview(VpToolMode tool_mode);
+    // 按选择顺序收集仍存在的图元。
+    std::vector<VpEntityRecord> selectedRecords() const;
+    static bool hasNestedAssociativeArray(const std::vector<VpEntityRecord>& sources);
+    const VpAssociativeArrayData* selectedArrayData() const;
+    // 保留原始实体 ID，在一次事务中提交整个阵列。
+    void commitArrayEntities(const std::vector<VpEntityRecord>& sources,
+                             std::vector<VpEntityRecord> array, const QString& transaction_label);
     // 世界坐标转屏幕坐标。
     QPointF worldToScreen(const VpPoint2d& world_point) const;
     // 屏幕坐标转世界坐标。

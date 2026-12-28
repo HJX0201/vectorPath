@@ -1,28 +1,13 @@
 #include "vp_dimension_binary_io.h"
 
 #include "vp_dimension_geometry.h"
+#include "vp_point_binary_io.h"
 #include "vp_qt_text.h"
 
 #include <QDataStream>
 
 namespace Vp
 {
-namespace
-{
-
-// 写入一个二维点。
-void writePoint(QDataStream& stream, const VpPoint2d& point)
-{
-    stream << point.x << point.y;
-}
-
-// 读出一个二维点。
-void readPoint(QDataStream& stream, VpPoint2d& point)
-{
-    stream >> point.x >> point.y;
-}
-
-} // namespace
 
 void writeDimensionData(QDataStream& stream, const VpLinearDimensionEntity& dimension)
 {

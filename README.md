@@ -39,10 +39,9 @@ SVG 字节。
 
 ### 历史优化测量
 
-基准程序与软件位图导入直接调用同一个 `bitmapToVectorResult()` 核心实现。以下为历史测量：
-固定种子 `20260727`，在 64 位 Release 下使用 12 个自动线程，每种算法执行 3 次并取中位数。
-原固定图片、逐文件 HTML 和 manifest 已从仓库移除；当前生成器使用合成图案，输入分布已有
-变化，不能仅凭相同种子完全复现旧结果，也不将这些数值作为当前版本的验收结果。
+以下数据来自历史版本的位图导入算法 `bitmapToVectorResult()`。当时使用固定种子
+`20260727`、64 位 Release 和 12 个自动线程，每种算法运行 3 次取中位数。
+仓库已移除基准程序和样本，无法仅凭种子复现当时的输入分布。
 
 | 测试集 | 正确性 | 四邻域 flood fill | 游程单线程 | 游程多线程 | 相对 flood fill | 相对单线程 | 峰值工作集 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -52,9 +51,8 @@ SVG 字节。
 5000 份测试的逐文件加速比 P10/P50/P90 为 **2.88× / 13.70× / 27.80×**。其中 4010 张
 是 4096×4096 图片，因此这组结果重点证明大图压力和长时间连续处理下的优化效果与稳定性，
 不能据此承诺所有图片都获得相同加速；小图、棋盘格和高度离散色块可能受固定开销影响。
-当前基准也没有设置单独的计时外预热轮次。
+当时的测量未单独预热。
 
-- [生成样本与运行基准](sgraphVectorBenchmark/README.md)
 - [测试方法与结果说明](sgraphDocs/DOCUMENTATION.md#testing)
 
 ## 快速构建
@@ -73,17 +71,11 @@ msbuild vectorPath.sln /m /p:Configuration=Debug /p:Platform=Win32
 ```
 
 生成结果落在 `build/msbuild/<位数>/<配置>`，构建后自动部署 Qt DLL、插件、翻译、
-Qt ADS 与 LibreDWG 工具。测试、性能基准和纯核心不属于“生成解决方案”的默认范围，
-按需单独构建：
+Qt ADS 与 LibreDWG 工具。如需单独构建无 Qt 的纯几何核心，可执行以下命令。
 
 ```powershell
-msbuild sgraphTests/vp_desktop_tests.vcxproj /m /p:Configuration=Release /p:Platform=x64
-msbuild sgraphTests/vp_core_tests.vcxproj /m /p:Configuration=Release /p:Platform=x64
 msbuild sgraphGeometry/vp_geometry_core.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:VpCoreOnly=true
 ```
-
-测试程序按套件名运行：`vectorPathDesktopTests.exe --list-suites` 列出桌面 38 个套件，
-`vectorPathDesktopTests.exe <套件名>` 运行其中一个；核心测试为 4 个套件。
 
 Qt 不在常用路径时设置 `SGRAPH_QT64_DIR`、`SGRAPH_QT32_DIR` 或 `QTDIR`，也可用
 `/p:VpQtDir=<路径>`，或在仓库根的 `vp_local.props` 中固定。完整说明见
@@ -91,10 +83,9 @@ Qt 不在常用路径时设置 `SGRAPH_QT64_DIR`、`SGRAPH_QT32_DIR` 或 `QTDIR`
 
 ## 解决方案中的项目
 
-`vectorPath.sln` 包含 16 个原生 `.vcxproj`，在“解决方案资源管理器”里按磁盘目录分组。
+`vectorPath.sln` 包含 12 个原生 `.vcxproj`，在“解决方案资源管理器”里按磁盘目录分组。
 依赖方向自下而上：`Application → GUI → Render / IO / Commands → Document → Geometry →
-GeometryCore → Core`，第三方组件只在需要它们的模块里被引用。默认“生成解决方案”构建
-前 12 个项目，后 4 个需单独生成。
+GeometryCore → Core`，第三方组件只在需要它们的模块里被引用。默认构建全部 12 个项目。
 
 | 项目 | 目录 | 类型 | 直接依赖 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -110,10 +101,6 @@ GeometryCore → Core`，第三方组件只在需要它们的模块里被引用�
 | `Clipper2` | `sgraphThirdParty` | 静态库（无 Qt） | — | 原样引入的多边形布尔库，只在几何核心与 IO 内部使用。 |
 | `SARibbonBar` | `sgraphThirdParty` | 静态库 | — | 原样引入的 Ribbon 控件库（SARibbon 2.9.0）。 |
 | `qtadvanceddocking-qt5` | `sgraphThirdParty` | 动态库 | — | 原样引入的 Qt 停靠窗口组件（Qt ADS 4.4.1），输出 `qtadvanceddocking-qt5.dll`。 |
-| `vectorPathDesktopTests` | `sgraphTests` | 可执行文件（默认不生成） | 与 `vectorPath` 相同 | 34 个桌面套件；`--list-suites` 列出名称，按套件名运行单个套件。 |
-| `vectorPathCoreTests` | `sgraphTests` | 可执行文件（默认不生成） | smartGeometryCore、smartCore、Clipper2 | 4 个无 Qt 套件，可在 `/p:VpCoreOnly=true` 下单独构建。 |
-| `vectorPathIdCollectionBenchmark` | `sgraphTests` | 可执行文件（默认不生成） | smartCore | ID 集合增删查性能基准，不依赖 Qt。 |
-| `smartBitmapVectorBenchmark` | `sgraphVectorBenchmark` | 可执行文件（默认不生成） | smartIo、smartDocument、smartGeometry | 位图矢量化正确性与性能基准，支持 `--cases`、`--seed`、`--smoke` 等参数。 |
 
 ## 文档
 
@@ -124,8 +111,7 @@ GeometryCore → Core`，第三方组件只在需要它们的模块里被引用�
 ## 仓库结构
 
 所有自研模块目录使用 `sgraph` 前缀；第三方源码与工具统一放在
-`sgraphThirdParty`。`build`、`dist`、基准样本、全部本地基准结果和本地 Qt SDK 均不会提交。
-仓库保留基准运行入口、样本生成器和验证代码，图片、manifest 与 HTML 在运行时本地生成。
+`sgraphThirdParty`。构建输出、发布目录和本地 Qt SDK 均不会提交。
 
 ## 许可与状态
 

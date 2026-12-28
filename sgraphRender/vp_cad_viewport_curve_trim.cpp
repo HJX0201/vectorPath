@@ -13,90 +13,22 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
-// 把角度归一化到 [0,360)。
-double normalizedAngle(double angle)
-{
-    double result = std::fmod(angle, 360.0);
-    return result < 0.0 ? result + 360.0 : result;
-}
-
-// 计算逆时针扫掠角。
-double counterClockwiseSpan(double start_angle, double end_angle)
-{
-    return normalizedAngle(end_angle - start_angle);
-}
-
-// 判断角度是否落在圆弧范围内。
-bool angleOnArc(double angle, const VpArcEntity& arc)
-{
-    const double total_span = counterClockwiseSpan(arc.start_angle, arc.end_angle);
-    const double point_span = counterClockwiseSpan(arc.start_angle, angle);
-    return point_span <= total_span + 1.0e-7;
-}
-
 // 求直线与圆的交点。
 std::vector<VpPoint2d> lineCircleIntersections(const VpLineEntity& line, const VpPoint2d& center,
                                                double radius)
 {
     std::vector<VpPoint2d> points;
-    const double delta_x = line.end_point.x - line.start_point.x;
-    const double delta_y = line.end_point.y - line.start_point.y;
-    const double origin_x = line.start_point.x - center.x;
-    const double origin_y = line.start_point.y - center.y;
-    const double coefficient_a = (delta_x * delta_x) + (delta_y * delta_y);
-    const double coefficient_b = 2.0 * ((origin_x * delta_x) + (origin_y * delta_y));
-    const double coefficient_c = (origin_x * origin_x) + (origin_y * origin_y) - (radius * radius);
-    const double discriminant =
-        (coefficient_b * coefficient_b) - (4.0 * coefficient_a * coefficient_c);
-    if (coefficient_a <= 1.0e-18 || discriminant < -1.0e-9)
+    for (const auto& intersection : infiniteLineCircleIntersections(line, center, radius))
     {
-        return points;
-    }
-    const double root = std::sqrt(std::max(0.0, discriminant));
-    for (double parameter : {(-coefficient_b - root) / (2.0 * coefficient_a),
-                             (-coefficient_b + root) / (2.0 * coefficient_a)})
-    {
+        const double parameter = intersection.second;
         if (parameter >= -1.0e-9 && parameter <= 1.0 + 1.0e-9)
         {
-            const VpPoint2d point{line.start_point.x + (parameter * delta_x),
-                                  line.start_point.y + (parameter * delta_y)};
+            const VpPoint2d& point = intersection.first;
             if (points.empty() || distance(points.front(), point) > 1.0e-8)
             {
                 points.push_back(point);
             }
         }
-    }
-    return points;
-}
-
-// 求两圆交点。
-std::vector<VpPoint2d> circleCircleIntersections(const VpPoint2d& first_center, double first_radius,
-                                                 const VpPoint2d& second_center,
-                                                 double second_radius)
-{
-    std::vector<VpPoint2d> points;
-    const double center_distance = distance(first_center, second_center);
-    if (center_distance <= 1.0e-12 || center_distance > first_radius + second_radius + 1.0e-9 ||
-        center_distance < std::abs(first_radius - second_radius) - 1.0e-9)
-    {
-        return points;
-    }
-    const double along = ((first_radius * first_radius) - (second_radius * second_radius) +
-                          (center_distance * center_distance)) /
-                         (2.0 * center_distance);
-    const double height_squared = (first_radius * first_radius) - (along * along);
-    if (height_squared < -1.0e-9)
-    {
-        return points;
-    }
-    const double unit_x = (second_center.x - first_center.x) / center_distance;
-    const double unit_y = (second_center.y - first_center.y) / center_distance;
-    const VpPoint2d base{first_center.x + (along * unit_x), first_center.y + (along * unit_y)};
-    const double height = std::sqrt(std::max(0.0, height_squared));
-    points.push_back({base.x - (height * unit_y), base.y + (height * unit_x)});
-    if (height > 1.0e-8)
-    {
-        points.push_back({base.x + (height * unit_y), base.y - (height * unit_x)});
     }
     return points;
 }
@@ -109,7 +41,7 @@ bool pointOnEntity(const VpPoint2d& point, const VpEntityRecord& entity)
         return true;
     }
     const auto& arc = std::get<VpArcEntity>(entity.geometry);
-    return angleOnArc(entityAngleDegrees(arc.center, point), arc);
+    return angleOnCounterClockwiseArc(entityAngleDegrees(arc.center, point), arc, 1.0e-7);
 }
 
 // 求两个图元的交点。

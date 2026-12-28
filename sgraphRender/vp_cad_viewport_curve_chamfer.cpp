@@ -12,34 +12,6 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
-// 把角度归一化到 [0,360)。
-double normalizedAngle(double angle)
-{
-    const double result = std::fmod(angle, 360.0);
-    return result < 0.0 ? result + 360.0 : result;
-}
-
-// 计算逆时针扫掠角。
-double counterClockwiseSpan(double start_angle, double end_angle)
-{
-    return normalizedAngle(end_angle - start_angle);
-}
-
-// 判断角度是否落在圆弧范围内。
-bool angleOnArc(double angle, const VpArcEntity& arc)
-{
-    return counterClockwiseSpan(arc.start_angle, angle) <=
-           counterClockwiseSpan(arc.start_angle, arc.end_angle) + 1.0e-8;
-}
-
-// 按角度计算圆弧上的点。
-VpPoint2d arcPoint(const VpArcEntity& arc, double angle)
-{
-    const double radians = angle * kPi / 180.0;
-    return {arc.center.x + (arc.radius * std::cos(radians)),
-            arc.center.y + (arc.radius * std::sin(radians))};
-}
-
 // 求直线与圆弧的交点。
 std::vector<VpPoint2d> lineArcIntersections(const VpLineEntity& line, const VpArcEntity& arc)
 {
@@ -67,7 +39,7 @@ std::vector<VpPoint2d> lineArcIntersections(const VpLineEntity& line, const VpAr
     {
         const VpPoint2d point{line.start_point.x + (parameter * direction_x),
                               line.start_point.y + (parameter * direction_y)};
-        if (angleOnArc(entityAngleDegrees(arc.center, point), arc) &&
+        if (angleOnCounterClockwiseArc(entityAngleDegrees(arc.center, point), arc) &&
             (intersections.empty() || distance(intersections.front(), point) > 1.0e-8))
         {
             intersections.push_back(point);
@@ -106,8 +78,8 @@ std::vector<VpPoint2d> arcArcIntersections(const VpArcEntity& first_arc,
          {VpPoint2d{base.x - (height * unit_y), base.y + (height * unit_x)},
           VpPoint2d{base.x + (height * unit_y), base.y - (height * unit_x)}})
     {
-        if (angleOnArc(entityAngleDegrees(first_arc.center, point), first_arc) &&
-            angleOnArc(entityAngleDegrees(second_arc.center, point), second_arc) &&
+        if (angleOnCounterClockwiseArc(entityAngleDegrees(first_arc.center, point), first_arc) &&
+            angleOnCounterClockwiseArc(entityAngleDegrees(second_arc.center, point), second_arc) &&
             (intersections.empty() || distance(intersections.front(), point) > 1.0e-8))
         {
             intersections.push_back(point);

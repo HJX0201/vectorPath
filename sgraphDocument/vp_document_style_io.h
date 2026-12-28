@@ -5,12 +5,24 @@
 #include "vp_text_style_record.h"
 
 #include <QString>
+#include <algorithm>
 #include <vector>
 
 class QDataStream;
 
 namespace Vp
 {
+
+// 判断样式集合中是否已有该名称。
+template <typename SStyle>
+bool hasDocumentStyle(const std::vector<SStyle>& styles, const QString& style_name)
+{
+    return std::any_of(styles.begin(), styles.end(),
+                       [&style_name](const SStyle& style)
+                       {
+                           return style.name.compare(style_name, Qt::CaseInsensitive) == 0;
+                       });
+}
 
 // 从文件读出的文字样式与标注样式集合。
 struct VpLoadedDocumentStyles

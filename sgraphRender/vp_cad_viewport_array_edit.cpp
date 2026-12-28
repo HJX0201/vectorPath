@@ -10,39 +10,70 @@
 
 namespace Vp
 {
-namespace
-{
 
-// 返回选中图元携带的关联阵列参数。
-const VpAssociativeArrayData* selectedArrayData(const VpCadDocument* document,
-                                                const std::vector<VpEntityId>& selected_ids)
+const VpAssociativeArrayData* VpCadViewport::selectedArrayData() const
 {
-    if (!document)
+    for (VpEntityId id : m_selected_entity_ids)
     {
-        return nullptr;
-    }
-    for (VpEntityId selected_id : selected_ids)
-    {
-        const auto iterator = std::find_if(document->entities().begin(), document->entities().end(),
-                                           [selected_id](const VpEntityRecord& entity)
-                                           {
-                                               return entity.id == selected_id;
-                                           });
-        if (iterator != document->entities().end() && iterator->associative_array)
+        const auto* entity = entityById(id);
+        if (entity && entity->associative_array)
         {
-            return &*iterator->associative_array;
+            return &*entity->associative_array;
         }
     }
     return nullptr;
 }
 
-} // namespace
+std::vector<VpEntityRecord> VpCadViewport::selectedRecords() const
+{
+    std::vector<VpEntityRecord> sources;
+    sources.reserve(m_selected_entity_ids.size());
+    for (VpEntityId entity_id : m_selected_entity_ids)
+    {
+        if (const VpEntityRecord* source = entityById(entity_id))
+        {
+            sources.push_back(*source);
+        }
+    }
+    return sources;
+}
+
+bool VpCadViewport::hasNestedAssociativeArray(const std::vector<VpEntityRecord>& sources)
+{
+    return std::any_of(sources.begin(), sources.end(),
+                       [](const VpEntityRecord& source)
+                       {
+                           return source.associative_array.has_value();
+                       });
+}
+
+void VpCadViewport::commitArrayEntities(const std::vector<VpEntityRecord>& sources,
+                                        std::vector<VpEntityRecord> array,
+                                        const QString& transaction_label)
+{
+    auto transaction = m_document->beginTransaction(transaction_label);
+    std::vector<VpEntityId> result_ids;
+    result_ids.reserve(array.size());
+    for (std::size_t index = 0; index < sources.size(); ++index)
+    {
+        transaction->replaceEntity(sources[index].id, std::move(array[index]));
+        result_ids.push_back(sources[index].id);
+    }
+    for (std::size_t index = sources.size(); index < array.size(); ++index)
+    {
+        result_ids.push_back(transaction->addEntityCopy(std::move(array[index]), true));
+    }
+    transaction->commit();
+    m_selected_entity_ids = std::move(result_ids);
+    m_selected_entity_id = m_selected_entity_ids.front();
+    m_first_point.reset();
+    emitSelectionState();
+}
 
 bool VpCadViewport::editSelectedRectangularArray(int column_count, int row_count,
                                                  double column_spacing, double row_spacing)
 {
-    const VpAssociativeArrayData* selected_data =
-        selectedArrayData(m_document, m_selected_entity_ids);
+    const VpAssociativeArrayData* selected_data = selectedArrayData();
     if (!selected_data || selected_data->array_type != VpArrayType::Rectangular ||
         column_count < 1 || row_count < 1 || (column_count == 1 && row_count == 1) ||
         static_cast<long long>(column_count) * row_count > 10000 ||
@@ -64,8 +95,7 @@ bool VpCadViewport::editSelectedRectangularArray(int column_count, int row_count
 
 bool VpCadViewport::editSelectedPolarArray(int item_count, double fill_angle)
 {
-    const VpAssociativeArrayData* selected_data =
-        selectedArrayData(m_document, m_selected_entity_ids);
+    const VpAssociativeArrayData* selected_data = selectedArrayData();
     if (!selected_data || selected_data->array_type != VpArrayType::Polar || item_count < 2 ||
         item_count > 10000 || !std::isfinite(fill_angle) || std::abs(fill_angle) <= 1.0e-9 ||
         std::abs(fill_angle) > 360.0)
@@ -81,8 +111,7 @@ bool VpCadViewport::editSelectedPolarArray(int item_count, double fill_angle)
 
 bool VpCadViewport::editSelectedPathArray(int item_count, bool align_to_path)
 {
-    const VpAssociativeArrayData* selected_data =
-        selectedArrayData(m_document, m_selected_entity_ids);
+    const VpAssociativeArrayData* selected_data = selectedArrayData();
     if (!selected_data || selected_data->array_type != VpArrayType::Path || item_count < 2 ||
         item_count > 10000)
     {

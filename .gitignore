@@ -11,9 +11,6 @@
 /.vs/
 /.cache/
 
-# Locally generated benchmark samples, manifests and reports
-/sgraphVectorBenchmark/results/
-
 # Python and local Visual Studio settings
 __pycache__/
 *.py[cod]

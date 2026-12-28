@@ -32,14 +32,6 @@ bool normalizedVector(const VpPoint2d& vector, VpPoint2d& result)
     return true;
 }
 
-// 按角度计算圆弧上的点。
-VpPoint2d arcPoint(const VpArcEntity& arc, double angle)
-{
-    const double radians = angle * kPi / 180.0;
-    return {arc.center.x + (arc.radius * std::cos(radians)),
-            arc.center.y + (arc.radius * std::sin(radians))};
-}
-
 // 取出用于桥接的端点及其切向。
 bool blendEndpoint(const VpEntityRecord& source, const VpPoint2d& pick_point,
                    VpBlendEndpoint& result)

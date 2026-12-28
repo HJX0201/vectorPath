@@ -4,11 +4,15 @@
 
 #include <SARibbonMainWindow.h>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <utility>
 #include <vector>
 
 class QAction;
+class QComboBox;
+class QDialog;
+class QVBoxLayout;
 class QLabel;
 class QCloseEvent;
 class QAbstractButton;
@@ -168,6 +172,15 @@ class VpCadMainWindow final : public SARibbonMainWindow
     bool executeTextStyleCommand(const QString& command);
     // 显示文字样式管理器。
     void showTextStyleManager();
+    // 两类样式共用选择、保存、删除和刷新流程。
+    enum class VpStyleKind
+    {
+        Text,
+        Dimension
+    };
+    void execStyleManager(QDialog& dialog, QVBoxLayout* layout, QComboBox* style_combo,
+                          VpStyleKind kind, const std::function<void()>& load_style,
+                          const std::function<bool()>& save_style);
     // 新建文档。
     void newDocument();
     // 打开文档。
@@ -214,6 +227,9 @@ class VpCadMainWindow final : public SARibbonMainWindow
     // 创建菜单与工具条动作。
     QAction* createAction(const QString& text, VpIconType icon_type,
                           const QKeySequence& shortcut = {});
+    // 同步注册快捷键、工具选中状态和触发命令。
+    QAction* createToolAction(const QString& text, VpIconType icon_type, VpToolMode mode,
+                              const char* command_id);
     // 创建状态栏按钮。
     QToolButton* createStatusButton(VpIconType icon_type, const QString& tool_tip, bool is_enabled,
                                     bool is_checked = false);

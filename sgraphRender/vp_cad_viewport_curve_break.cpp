@@ -10,19 +10,6 @@ namespace
 
 constexpr double kAngleTolerance = 1.0e-8;
 
-// 把角度归一化到 [0,360)。
-double normalizedAngle(double angle)
-{
-    const double result = std::fmod(angle, 360.0);
-    return result < 0.0 ? result + 360.0 : result;
-}
-
-// 计算逆时针扫掠角。
-double counterClockwiseSpan(double start_angle, double end_angle)
-{
-    return normalizedAngle(end_angle - start_angle);
-}
-
 // 计算两个角度之间的最小夹角。
 double circularDistance(double first_angle, double second_angle)
 {

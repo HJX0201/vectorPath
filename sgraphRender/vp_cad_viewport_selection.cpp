@@ -42,23 +42,6 @@ double pointToSegmentDistance(const VpPoint2d& point, const VpPoint2d& segment_s
                             segment_start.y + (projection * delta_y)});
 }
 
-// 把角度归一化到 [0,360)。
-double normalizedAngle(double angle)
-{
-    const double result = std::fmod(angle, 360.0);
-    return result < 0.0 ? result + 360.0 : result;
-}
-
-// 判断角度是否落在圆弧范围内。
-bool angleOnArc(double angle, const VpArcEntity& arc)
-{
-    const double total_span = normalizedAngle(arc.is_clockwise ? arc.start_angle - arc.end_angle
-                                                               : arc.end_angle - arc.start_angle);
-    const double point_span =
-        normalizedAngle(arc.is_clockwise ? arc.start_angle - angle : angle - arc.start_angle);
-    return point_span <= total_span + 1.0e-7;
-}
-
 } // namespace
 
 VpPoint2d VpCadViewport::constrainedPoint(const VpPoint2d& world_point)
@@ -133,7 +116,8 @@ std::optional<VpEntityId> VpCadViewport::entityAt(const VpPoint2d& world_point) 
         else if (entity.type == VpEntityType::Arc)
         {
             const auto& arc = std::get<VpArcEntity>(entity.geometry);
-            if (angleOnArc(entityAngleDegrees(arc.center, world_point), arc))
+            if (angleOnDirectedArc(entityAngleDegrees(arc.center, world_point), arc.start_angle,
+                                   arc.end_angle, arc.is_clockwise))
             {
                 entity_distance = std::abs(distance(world_point, arc.center) - arc.radius);
             }
@@ -152,7 +136,8 @@ std::optional<VpEntityId> VpCadViewport::entityAt(const VpPoint2d& world_point) 
                 if (index < polyline.bulges.size() &&
                     bulgeArc(polyline.vertices[index], polyline.vertices[end_index],
                              polyline.bulges[index], arc) &&
-                    angleOnArc(entityAngleDegrees(arc.center, world_point), arc))
+                    angleOnDirectedArc(entityAngleDegrees(arc.center, world_point), arc.start_angle,
+                                       arc.end_angle, arc.is_clockwise))
                 {
                     entity_distance = std::min(
                         entity_distance, std::abs(distance(world_point, arc.center) - arc.radius));

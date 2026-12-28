@@ -1,8 +1,10 @@
 #include "vp_entity_binary_io.h"
 
 #include "vp_associative_array_io.h"
+#include "vp_cad_document.h"
 #include "vp_dimension_binary_io.h"
 #include "vp_hatch_binary_io.h"
+#include "vp_point_binary_io.h"
 #include "vp_qt_text.h"
 
 #include <QDataStream>
@@ -13,20 +15,11 @@ namespace Vp
 namespace
 {
 
-// 写入一个二维点。
-void writePoint(QDataStream& stream, const VpPoint2d& point)
-{
-    stream << point.x << point.y;
-}
-
-// 读出一个二维点。
-void readPoint(QDataStream& stream, VpPoint2d& point)
-{
-    stream >> point.x >> point.y;
-}
+using VpTranslateError = QString (*)(const char*);
 
 // 读入多段线几何。
-VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_version)
+VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_version,
+                                        VpTranslateError translate)
 {
     quint32 vertex_count = 0;
     bool is_closed = false;
@@ -34,7 +27,7 @@ VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_vers
     if (vertex_count > 1'000'000U)
     {
         return VpResult<VpPolylineEntity>::failure(
-            toCoreText(QStringLiteral("多段线顶点数量超过安全限制。")));
+            toCoreText(translate("多段线顶点数量超过安全限制。")));
     }
     VpPolylineEntity polyline;
     polyline.vertices.resize(vertex_count);
@@ -50,7 +43,7 @@ VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_vers
         if (bulge_count != 0U && bulge_count != vertex_count)
         {
             return VpResult<VpPolylineEntity>::failure(
-                toCoreText(QStringLiteral("多段线 bulge 数量与顶点数量不一致。")));
+                toCoreText(translate("多段线 bulge 数量与顶点数量不一致。")));
         }
         polyline.bulges.resize(bulge_count);
         for (double& bulge : polyline.bulges)
@@ -59,7 +52,7 @@ VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_vers
             if (!std::isfinite(bulge))
             {
                 return VpResult<VpPolylineEntity>::failure(
-                    toCoreText(QStringLiteral("多段线包含无效 bulge。")));
+                    toCoreText(translate("多段线包含无效 bulge。")));
             }
         }
     }
@@ -71,7 +64,7 @@ VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_vers
             start_width_count > 1'000'000U)
         {
             return VpResult<VpPolylineEntity>::failure(
-                toCoreText(QStringLiteral("多段线起始宽度数量与顶点数量不一致。")));
+                toCoreText(translate("多段线起始宽度数量与顶点数量不一致。")));
         }
         polyline.start_widths.resize(start_width_count);
         for (double& width : polyline.start_widths)
@@ -80,7 +73,7 @@ VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_vers
             if (!std::isfinite(width) || width < 0.0 || width > 1.0e9)
             {
                 return VpResult<VpPolylineEntity>::failure(
-                    toCoreText(QStringLiteral("多段线包含无效起始宽度。")));
+                    toCoreText(translate("多段线包含无效起始宽度。")));
             }
         }
         quint32 end_width_count = 0;
@@ -89,7 +82,7 @@ VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_vers
             end_width_count > 1'000'000U)
         {
             return VpResult<VpPolylineEntity>::failure(
-                toCoreText(QStringLiteral("多段线终止宽度数量与顶点数量不一致。")));
+                toCoreText(translate("多段线终止宽度数量与顶点数量不一致。")));
         }
         polyline.end_widths.resize(end_width_count);
         for (double& width : polyline.end_widths)
@@ -98,7 +91,7 @@ VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_vers
             if (!std::isfinite(width) || width < 0.0 || width > 1.0e9)
             {
                 return VpResult<VpPolylineEntity>::failure(
-                    toCoreText(QStringLiteral("多段线包含无效终止宽度。")));
+                    toCoreText(translate("多段线包含无效终止宽度。")));
             }
         }
     }
@@ -107,7 +100,7 @@ VpResult<VpPolylineEntity> readPolyline(QDataStream& stream, quint32 format_vers
 
 // 按图元类型读入几何数据。
 VpResult<VpEntityGeometry> readGeometry(QDataStream& stream, VpEntityType entity_type,
-                                        quint32 format_version)
+                                        quint32 format_version, VpTranslateError translate)
 {
     if (entity_type == VpEntityType::Line)
     {
@@ -136,7 +129,7 @@ VpResult<VpEntityGeometry> readGeometry(QDataStream& stream, VpEntityType entity
     }
     if (entity_type == VpEntityType::Polyline && format_version >= 2)
     {
-        VpResult<VpPolylineEntity> polyline = readPolyline(stream, format_version);
+        VpResult<VpPolylineEntity> polyline = readPolyline(stream, format_version, translate);
         if (!polyline)
         {
             return VpResult<VpEntityGeometry>::failure(toCoreText(toQtError(polyline)));
@@ -157,7 +150,7 @@ VpResult<VpEntityGeometry> readGeometry(QDataStream& stream, VpEntityType entity
                 vertical_alignment > static_cast<quint8>(VpTextVerticalAlignment::Bottom))
             {
                 return VpResult<VpEntityGeometry>::failure(
-                    toCoreText(QStringLiteral("文件文字对齐方式无效。")));
+                    toCoreText(translate("文件文字对齐方式无效。")));
             }
             text.horizontal_alignment =
                 static_cast<VpTextHorizontalAlignment>(horizontal_alignment);
@@ -201,8 +194,7 @@ VpResult<VpEntityGeometry> readGeometry(QDataStream& stream, VpEntityType entity
         if (std::hypot(ellipse.major_axis.x, ellipse.major_axis.y) <= 1.0e-9 ||
             std::hypot(ellipse.minor_axis.x, ellipse.minor_axis.y) <= 1.0e-9)
         {
-            return VpResult<VpEntityGeometry>::failure(
-                toCoreText(QStringLiteral("文件包含无效椭圆。")));
+            return VpResult<VpEntityGeometry>::failure(toCoreText(translate("文件包含无效椭圆。")));
         }
         return VpResult<VpEntityGeometry>::success(ellipse);
     }
@@ -218,7 +210,7 @@ VpResult<VpEntityGeometry> readGeometry(QDataStream& stream, VpEntityType entity
             horizontal_alignment > static_cast<quint8>(VpTextHorizontalAlignment::Justified))
         {
             return VpResult<VpEntityGeometry>::failure(
-                toCoreText(QStringLiteral("文件多行文字数据无效。")));
+                toCoreText(translate("文件多行文字数据无效。")));
         }
         text.horizontal_alignment = static_cast<VpTextHorizontalAlignment>(horizontal_alignment);
         return VpResult<VpEntityGeometry>::success(std::move(text));
@@ -230,7 +222,7 @@ VpResult<VpEntityGeometry> readGeometry(QDataStream& stream, VpEntityType entity
         if (vertex_count < 2 || vertex_count > 1'000'000U)
         {
             return VpResult<VpEntityGeometry>::failure(
-                toCoreText(QStringLiteral("文件引线顶点数量无效。")));
+                toCoreText(translate("文件引线顶点数量无效。")));
         }
         VpLeaderEntity leader;
         leader.vertices.resize(vertex_count);
@@ -243,13 +235,74 @@ VpResult<VpEntityGeometry> readGeometry(QDataStream& stream, VpEntityType entity
             leader.text_height <= 0.0 || !std::isfinite(leader.arrow_size) ||
             leader.arrow_size <= 0.0)
         {
-            return VpResult<VpEntityGeometry>::failure(
-                toCoreText(QStringLiteral("文件引线数据无效。")));
+            return VpResult<VpEntityGeometry>::failure(toCoreText(translate("文件引线数据无效。")));
         }
         return VpResult<VpEntityGeometry>::success(std::move(leader));
     }
-    return VpResult<VpEntityGeometry>::failure(
-        toCoreText(QStringLiteral("文件包含未知实体类型。")));
+    return VpResult<VpEntityGeometry>::failure(toCoreText(translate("文件包含未知实体类型。")));
+}
+
+VpResult<VpEntityRecord> readEntityRecordImpl(QDataStream& stream, quint32 format_version,
+                                              bool loading_document, VpTranslateError translate)
+{
+    quint64 id = 0;
+    quint8 type_value = 0;
+    stream >> id >> type_value;
+    if (loading_document && format_version >= 21 && type_value == 12)
+    {
+        return VpResult<VpEntityRecord>::failure(
+            toCoreText(VpCadDocument::tr("此文件包含已移除的块引用，当前版本无法打开。")));
+    }
+    if (format_version <= 6)
+    {
+        quint32 legacy_entity_rgba = 0;
+        stream >> legacy_entity_rgba;
+    }
+    VpEntityRecord entity;
+    entity.id = id;
+    entity.type = static_cast<VpEntityType>(type_value);
+    if (format_version >= 4)
+    {
+        stream >> entity.layer_name;
+    }
+    if (format_version >= 6)
+    {
+        stream >> entity.line_width_mm;
+        if (!std::isfinite(entity.line_width_mm) ||
+            (entity.line_width_mm < 0.0 && entity.line_width_mm != -1.0) ||
+            entity.line_width_mm > 2.11)
+        {
+            return VpResult<VpEntityRecord>::failure(toCoreText(translate("文件实体线宽无效。")));
+        }
+    }
+    if (format_version >= 22)
+    {
+        QString space_name;
+        stream >> space_name;
+        if (!loading_document)
+        {
+            entity.space_name = std::move(space_name);
+        }
+    }
+    VpResult<VpEntityGeometry> geometry =
+        readGeometry(stream, entity.type, format_version, translate);
+    if (!geometry)
+    {
+        return VpResult<VpEntityRecord>::failure(toCoreText(toQtError(geometry)));
+    }
+    entity.geometry = std::move(geometry.value());
+    if (format_version >= 16 &&
+        !readAssociativeArrayData(stream, entity.associative_array, format_version))
+    {
+        return VpResult<VpEntityRecord>::failure(
+            toCoreText(translate("文件包含无效关联阵列数据。")));
+    }
+    if (!loading_document && stream.status() != QDataStream::Ok)
+    {
+        return VpResult<VpEntityRecord>::failure(
+            toCoreText(QStringLiteral("文件实体数据不完整。")));
+    }
+    return VpResult<VpEntityRecord>::success(std::move(entity));
 }
 
 } // namespace
@@ -352,54 +405,20 @@ void writeEntityRecord(QDataStream& stream, const VpEntityRecord& entity)
 
 VpResult<VpEntityRecord> readEntityRecord(QDataStream& stream, quint32 format_version)
 {
-    quint64 id = 0;
-    quint8 type_value = 0;
-    stream >> id >> type_value;
-    if (format_version <= 6)
-    {
-        quint32 legacy_entity_rgba = 0;
-        stream >> legacy_entity_rgba;
-    }
-    VpEntityRecord entity;
-    entity.id = id;
-    entity.type = static_cast<VpEntityType>(type_value);
-    if (format_version >= 4)
-    {
-        stream >> entity.layer_name;
-    }
-    if (format_version >= 6)
-    {
-        stream >> entity.line_width_mm;
-        if (!std::isfinite(entity.line_width_mm) ||
-            (entity.line_width_mm < 0.0 && entity.line_width_mm != -1.0) ||
-            entity.line_width_mm > 2.11)
-        {
-            return VpResult<VpEntityRecord>::failure(
-                toCoreText(QStringLiteral("文件实体线宽无效。")));
-        }
-    }
-    if (format_version >= 22)
-    {
-        stream >> entity.space_name;
-    }
-    VpResult<VpEntityGeometry> geometry = readGeometry(stream, entity.type, format_version);
-    if (!geometry)
-    {
-        return VpResult<VpEntityRecord>::failure(toCoreText(toQtError(geometry)));
-    }
-    entity.geometry = std::move(geometry.value());
-    if (format_version >= 16 &&
-        !readAssociativeArrayData(stream, entity.associative_array, format_version))
-    {
-        return VpResult<VpEntityRecord>::failure(
-            toCoreText(QStringLiteral("文件包含无效关联阵列数据。")));
-    }
-    if (stream.status() != QDataStream::Ok)
-    {
-        return VpResult<VpEntityRecord>::failure(
-            toCoreText(QStringLiteral("文件实体数据不完整。")));
-    }
-    return VpResult<VpEntityRecord>::success(std::move(entity));
+    return readEntityRecordImpl(stream, format_version, false,
+                                [](const char* text)
+                                {
+                                    return QString::fromUtf8(text);
+                                });
+}
+
+VpResult<VpEntityRecord> readDocumentEntityRecord(QDataStream& stream, quint32 format_version)
+{
+    return readEntityRecordImpl(stream, format_version, true,
+                                [](const char* text)
+                                {
+                                    return VpCadDocument::tr(text);
+                                });
 }
 
 } // namespace Vp

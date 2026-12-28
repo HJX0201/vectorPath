@@ -3,10 +3,30 @@
 #include "vp_entity.h"
 
 #include <array>
+#include <utility>
 #include <vector>
 
 namespace Vp
 {
+
+// 把角度归一化到 [0,360)。
+double normalizedAngle(double angle);
+// 计算逆时针扫掠角。
+double counterClockwiseSpan(double start_angle, double end_angle);
+// 按角度计算圆弧上的点。
+VpPoint2d arcPoint(const VpArcEntity& arc, double angle);
+// 判断角度是否落在逆时针圆弧范围内。
+bool angleOnCounterClockwiseArc(double angle, const VpArcEntity& arc, double tolerance = 1.0e-8);
+// 求无限长直线与圆的交点。
+std::vector<std::pair<VpPoint2d, double>>
+infiniteLineCircleIntersections(const VpLineEntity& line, const VpPoint2d& center, double radius);
+// 求两圆交点。
+std::vector<VpPoint2d> circleCircleIntersections(const VpPoint2d& first_center, double first_radius,
+                                                 const VpPoint2d& second_center,
+                                                 double second_radius,
+                                                 double center_tolerance = 1.0e-12);
+// 判断角度是否落在圆弧范围内。
+bool angleOnDirectedArc(double angle, double start_angle, double end_angle, bool is_clockwise);
 
 // 三点确定圆弧。
 bool calculateThreePointArc(const VpPoint2d& first_point, const VpPoint2d& second_point,

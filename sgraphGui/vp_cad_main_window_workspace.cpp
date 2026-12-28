@@ -87,14 +87,8 @@ QToolBar* VpCadMainWindow::createDrawingToolBar()
     drawing_toolbar->setContextMenuPolicy(Qt::PreventContextMenu);
 
     drawing_toolbar->addAction(m_line_action);
-    QAction* polyline_action = createAction(tr("多段线"), VpIconType::DrawPolyline);
-    registerShortcutAction(polyline_action, QStringLiteral("draw.polyline"));
-    registerToolAction(polyline_action, VpToolMode::Polyline);
-    connect(polyline_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Polyline);
-            });
+    QAction* polyline_action = createToolAction(tr("多段线"), VpIconType::DrawPolyline,
+                                                VpToolMode::Polyline, "draw.polyline");
     drawing_toolbar->addAction(polyline_action);
     drawing_toolbar->addAction(m_circle_action);
     drawing_toolbar->addAction(m_arc_action);
@@ -108,39 +102,20 @@ QToolBar* VpCadMainWindow::createDrawingToolBar()
     {
         arc_button->setPopupMode(QToolButton::MenuButtonPopup);
     }
-    QAction* rectangle_action = createAction(tr("矩形"), VpIconType::DrawRectangle);
-    registerShortcutAction(rectangle_action, QStringLiteral("draw.rectangle"));
-    registerToolAction(rectangle_action, VpToolMode::Rectangle);
-    connect(rectangle_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Rectangle);
-            });
+    QAction* rectangle_action = createToolAction(tr("矩形"), VpIconType::DrawRectangle,
+                                                 VpToolMode::Rectangle, "draw.rectangle");
     drawing_toolbar->addAction(rectangle_action);
     drawing_toolbar->addAction(m_ellipse_action);
     drawing_toolbar->addAction(m_spline_action);
     drawing_toolbar->addSeparator();
 
-    QAction* dimension_action = createAction(tr("线性标注"), VpIconType::Dimension);
-    connect(dimension_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::LinearDimension);
-            });
-    QAction* text_action = createAction(tr("文字"), VpIconType::Text);
-    connect(text_action, &QAction::triggered, this, &VpCadMainWindow::beginTextCommand);
-    QAction* hatch_action = createAction(tr("填充"), VpIconType::Hatch);
-    registerShortcutAction(dimension_action, QStringLiteral("annotation.dimension_linear"));
-    registerShortcutAction(text_action, QStringLiteral("annotation.text"));
-    registerShortcutAction(hatch_action, QStringLiteral("annotation.hatch"));
-    registerToolAction(dimension_action, VpToolMode::LinearDimension);
-    registerToolAction(text_action, VpToolMode::Text);
-    registerToolAction(hatch_action, VpToolMode::Hatch);
-    connect(hatch_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Hatch);
-            });
+    QAction* dimension_action =
+        createToolAction(tr("线性标注"), VpIconType::Dimension, VpToolMode::LinearDimension,
+                         "annotation.dimension_linear");
+    QAction* text_action =
+        createToolAction(tr("文字"), VpIconType::Text, VpToolMode::Text, "annotation.text");
+    QAction* hatch_action =
+        createToolAction(tr("填充"), VpIconType::Hatch, VpToolMode::Hatch, "annotation.hatch");
     drawing_toolbar->addAction(dimension_action);
     drawing_toolbar->addAction(text_action);
     drawing_toolbar->addAction(hatch_action);

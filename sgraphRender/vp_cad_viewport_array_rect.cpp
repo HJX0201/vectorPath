@@ -1,11 +1,8 @@
 #include "vp_associative_array_geometry.h"
-#include "vp_cad_document.h"
 #include "vp_cad_viewport.h"
 #include "vp_cad_viewport_geometry.h"
-#include "vp_document_transaction.h"
 
 #include <QPainter>
-#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -85,19 +82,8 @@ void VpCadViewport::acceptRectangularArrayPoint(const VpPoint2d& world_point)
         emit commandMessage(tr("ARRAYRECT 所需方向的间距不能为零，请重新指定："));
         return;
     }
-    std::vector<VpEntityRecord> sources;
-    for (VpEntityId entity_id : m_selected_entity_ids)
-    {
-        if (const VpEntityRecord* source = entityById(entity_id))
-        {
-            sources.push_back(*source);
-        }
-    }
-    if (sources.empty() || std::any_of(sources.begin(), sources.end(),
-                                       [](const auto& source)
-                                       {
-                                           return source.associative_array.has_value();
-                                       }))
+    const auto sources = selectedRecords();
+    if (sources.empty() || hasNestedAssociativeArray(sources))
     {
         emit commandMessage(tr("ARRAYRECT 不能嵌套关联阵列，请先使用 ARRAYEDIT 或分解。"));
         return;
@@ -110,25 +96,7 @@ void VpCadViewport::acceptRectangularArrayPoint(const VpPoint2d& world_point)
         emit commandMessage(tr("ARRAYRECT 阵列为空或项目总数超过限制。"));
         return;
     }
-    auto transaction = m_document->beginTransaction(tr("矩形阵列"));
-    std::vector<VpEntityId> result_ids;
-    result_ids.reserve(array.size());
-    for (std::size_t index = 0; index < sources.size(); ++index)
-    {
-        transaction->replaceEntity(sources[index].id, std::move(array[index]));
-        result_ids.push_back(sources[index].id);
-    }
-    for (std::size_t index = sources.size(); index < array.size(); ++index)
-    {
-        result_ids.push_back(transaction->addEntityCopy(std::move(array[index]), true));
-    }
-    transaction->commit();
-    m_selected_entity_ids = std::move(result_ids);
-    m_selected_entity_id = m_selected_entity_ids.empty()
-                               ? std::optional<VpEntityId>()
-                               : std::optional<VpEntityId>(m_selected_entity_ids.front());
-    m_first_point.reset();
-    emitSelectionState();
+    commitArrayEntities(sources, std::move(array), tr("矩形阵列"));
     emit commandMessage(
         tr("ARRAYRECT 已创建包含 %1 个实体的关联阵列。").arg(m_selected_entity_ids.size()));
     update();
@@ -142,14 +110,7 @@ void VpCadViewport::drawRectangularArrayPreview(QPainter& painter)
     }
     const double column_spacing = m_cursor_world.x - m_first_point->x;
     const double row_spacing = m_cursor_world.y - m_first_point->y;
-    std::vector<VpEntityRecord> sources;
-    for (VpEntityId entity_id : m_selected_entity_ids)
-    {
-        if (const VpEntityRecord* source = entityById(entity_id))
-        {
-            sources.push_back(*source);
-        }
-    }
+    const auto sources = selectedRecords();
     const std::vector<VpEntityRecord> previews = rectangularArrayEntities(
         sources, column_spacing, row_spacing, m_array_column_count, m_array_row_count);
     painter.setPen(QPen(QColor(255, 194, 92), 1.2, Qt::DashLine));

@@ -1,9 +1,6 @@
-#include "vp_associative_array_io.h"
 #include "vp_cad_document.h"
-#include "vp_dimension_binary_io.h"
 #include "vp_document_style_io.h"
 #include "vp_entity_binary_io.h"
-#include "vp_hatch_binary_io.h"
 #include "vp_qt_text.h"
 
 #include <QDataStream>
@@ -12,6 +9,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace Vp
@@ -21,12 +19,6 @@ namespace
 
 constexpr char kFileMagic[] = "SMCAD001";
 constexpr quint32 kFileVersion = 24;
-
-// 读出一个二维点。
-void readPoint(QDataStream& stream, VpPoint2d& point)
-{
-    stream >> point.x >> point.y;
-}
 
 } // namespace
 
@@ -359,255 +351,13 @@ VpResult<void> VpCadDocument::load(const QString& file_path)
     VpEntityId maximum_id = 0;
     for (quint64 index = 0; index < entity_count; ++index)
     {
-        quint64 id = 0;
-        quint8 type_value = 0;
-        stream >> id >> type_value;
-        if (format_version >= 21 && type_value == 12)
+        auto entity = readDocumentEntityRecord(stream, format_version);
+        if (!entity)
         {
-            return VpResult<void>::failure(
-                toCoreText(tr("此文件包含已移除的块引用，当前版本无法打开。")));
+            return VpResult<void>::failure(entity.errorMessage());
         }
-        if (format_version <= 6)
-        {
-            quint32 legacy_entity_rgba = 0;
-            stream >> legacy_entity_rgba;
-        }
-
-        VpEntityRecord entity;
-        entity.id = id;
-        entity.type = static_cast<VpEntityType>(type_value);
-        if (format_version >= 4)
-        {
-            stream >> entity.layer_name;
-        }
-        if (format_version >= 6)
-        {
-            stream >> entity.line_width_mm;
-            if (!std::isfinite(entity.line_width_mm) ||
-                (entity.line_width_mm < 0.0 && entity.line_width_mm != -1.0) ||
-                entity.line_width_mm > 2.11)
-            {
-                return VpResult<void>::failure(toCoreText(tr("文件实体线宽无效。")));
-            }
-        }
-        if (format_version >= 22)
-        {
-            QString unused_space_name;
-            stream >> unused_space_name;
-        }
-        if (entity.type == VpEntityType::Line)
-        {
-            VpLineEntity line;
-            readPoint(stream, line.start_point);
-            readPoint(stream, line.end_point);
-            entity.geometry = line;
-        }
-        else if (entity.type == VpEntityType::Circle)
-        {
-            VpCircleEntity circle;
-            readPoint(stream, circle.center);
-            stream >> circle.radius;
-            entity.geometry = circle;
-        }
-        else if (entity.type == VpEntityType::Arc && format_version >= 2)
-        {
-            VpArcEntity arc;
-            readPoint(stream, arc.center);
-            stream >> arc.radius >> arc.start_angle >> arc.end_angle;
-            if (format_version >= 24)
-            {
-                stream >> arc.is_clockwise;
-            }
-            entity.geometry = arc;
-        }
-        else if (entity.type == VpEntityType::Polyline && format_version >= 2)
-        {
-            quint32 vertex_count = 0;
-            bool is_closed = false;
-            stream >> vertex_count >> is_closed;
-            if (vertex_count > 1'000'000U)
-            {
-                return VpResult<void>::failure(toCoreText(tr("多段线顶点数量超过安全限制。")));
-            }
-            VpPolylineEntity polyline;
-            polyline.vertices.resize(vertex_count);
-            polyline.is_closed = is_closed;
-            for (VpPoint2d& vertex : polyline.vertices)
-            {
-                readPoint(stream, vertex);
-            }
-            if (format_version >= 8)
-            {
-                quint32 bulge_count = 0;
-                stream >> bulge_count;
-                if (bulge_count != 0U && bulge_count != vertex_count)
-                {
-                    return VpResult<void>::failure(
-                        toCoreText(tr("多段线 bulge 数量与顶点数量不一致。")));
-                }
-                polyline.bulges.resize(bulge_count);
-                for (double& bulge : polyline.bulges)
-                {
-                    stream >> bulge;
-                    if (!std::isfinite(bulge))
-                    {
-                        return VpResult<void>::failure(toCoreText(tr("多段线包含无效 bulge。")));
-                    }
-                }
-            }
-            if (format_version >= 14)
-            {
-                quint32 start_width_count = 0;
-                quint32 end_width_count = 0;
-                stream >> start_width_count;
-                if ((start_width_count != 0U && start_width_count != vertex_count) ||
-                    start_width_count > 1'000'000U)
-                {
-                    return VpResult<void>::failure(
-                        toCoreText(tr("多段线起始宽度数量与顶点数量不一致。")));
-                }
-                polyline.start_widths.resize(start_width_count);
-                for (double& width : polyline.start_widths)
-                {
-                    stream >> width;
-                    if (!std::isfinite(width) || width < 0.0 || width > 1.0e9)
-                    {
-                        return VpResult<void>::failure(toCoreText(tr("多段线包含无效起始宽度。")));
-                    }
-                }
-                stream >> end_width_count;
-                if ((end_width_count != 0U && end_width_count != vertex_count) ||
-                    end_width_count > 1'000'000U)
-                {
-                    return VpResult<void>::failure(
-                        toCoreText(tr("多段线终止宽度数量与顶点数量不一致。")));
-                }
-                polyline.end_widths.resize(end_width_count);
-                for (double& width : polyline.end_widths)
-                {
-                    stream >> width;
-                    if (!std::isfinite(width) || width < 0.0 || width > 1.0e9)
-                    {
-                        return VpResult<void>::failure(toCoreText(tr("多段线包含无效终止宽度。")));
-                    }
-                }
-            }
-            entity.geometry = std::move(polyline);
-        }
-        else if (entity.type == VpEntityType::Text && format_version >= 3)
-        {
-            VpTextEntity text;
-            readPoint(stream, text.position);
-            stream >> text.text >> text.height >> text.rotation;
-            if (format_version >= 17)
-            {
-                quint8 horizontal_alignment = 0;
-                quint8 vertical_alignment = 0;
-                stream >> text.style_name >> horizontal_alignment >> vertical_alignment;
-                if (horizontal_alignment >
-                        static_cast<quint8>(VpTextHorizontalAlignment::Justified) ||
-                    vertical_alignment > static_cast<quint8>(VpTextVerticalAlignment::Bottom))
-                {
-                    return VpResult<void>::failure(toCoreText(tr("文件文字对齐方式无效。")));
-                }
-                text.horizontal_alignment =
-                    static_cast<VpTextHorizontalAlignment>(horizontal_alignment);
-                text.vertical_alignment = static_cast<VpTextVerticalAlignment>(vertical_alignment);
-            }
-            entity.geometry = std::move(text);
-        }
-        else if (entity.type == VpEntityType::LinearDimension && format_version >= 3)
-        {
-            VpResult<VpLinearDimensionEntity> dimension = readDimensionData(stream, format_version);
-            if (!dimension)
-            {
-                return VpResult<void>::failure(toCoreText(toQtError(dimension)));
-            }
-            entity.geometry = std::move(dimension.value());
-        }
-        else if (entity.type == VpEntityType::Hatch && format_version >= 3)
-        {
-            VpResult<VpHatchEntity> hatch = readHatchData(stream, format_version);
-            if (!hatch)
-            {
-                return VpResult<void>::failure(toCoreText(toQtError(hatch)));
-            }
-            entity.geometry = std::move(hatch.value());
-        }
-        else if (entity.type == VpEntityType::Spline && format_version >= 13)
-        {
-            VpSplineEntity spline;
-            for (VpPoint2d& control_point : spline.control_points)
-            {
-                readPoint(stream, control_point);
-            }
-            entity.geometry = spline;
-        }
-        else if (entity.type == VpEntityType::Ellipse && format_version >= 15)
-        {
-            VpEllipseEntity ellipse;
-            readPoint(stream, ellipse.center);
-            readPoint(stream, ellipse.major_axis);
-            readPoint(stream, ellipse.minor_axis);
-            if (std::hypot(ellipse.major_axis.x, ellipse.major_axis.y) <= 1.0e-9 ||
-                std::hypot(ellipse.minor_axis.x, ellipse.minor_axis.y) <= 1.0e-9)
-            {
-                return VpResult<void>::failure(toCoreText(tr("文件包含无效椭圆。")));
-            }
-            entity.geometry = ellipse;
-        }
-        else if (entity.type == VpEntityType::MText && format_version >= 17)
-        {
-            VpMTextEntity text;
-            quint8 horizontal_alignment = 0;
-            readPoint(stream, text.position);
-            stream >> text.rich_text >> text.width >> text.height >> text.rotation >>
-                text.style_name >> horizontal_alignment;
-            if (text.rich_text.isEmpty() || !std::isfinite(text.width) || text.width <= 0.0 ||
-                !std::isfinite(text.height) || text.height <= 0.0 ||
-                !std::isfinite(text.rotation) ||
-                horizontal_alignment > static_cast<quint8>(VpTextHorizontalAlignment::Justified))
-            {
-                return VpResult<void>::failure(toCoreText(tr("文件多行文字数据无效。")));
-            }
-            text.horizontal_alignment =
-                static_cast<VpTextHorizontalAlignment>(horizontal_alignment);
-            entity.geometry = std::move(text);
-        }
-        else if (entity.type == VpEntityType::Leader && format_version >= 17)
-        {
-            quint32 vertex_count = 0;
-            stream >> vertex_count;
-            if (vertex_count < 2 || vertex_count > 1'000'000U)
-            {
-                return VpResult<void>::failure(toCoreText(tr("文件引线顶点数量无效。")));
-            }
-            VpLeaderEntity leader;
-            leader.vertices.resize(vertex_count);
-            for (VpPoint2d& vertex : leader.vertices)
-            {
-                readPoint(stream, vertex);
-            }
-            stream >> leader.text >> leader.text_height >> leader.arrow_size >> leader.style_name;
-            if (leader.text.isEmpty() || !std::isfinite(leader.text_height) ||
-                leader.text_height <= 0.0 || !std::isfinite(leader.arrow_size) ||
-                leader.arrow_size <= 0.0)
-            {
-                return VpResult<void>::failure(toCoreText(tr("文件引线数据无效。")));
-            }
-            entity.geometry = std::move(leader);
-        }
-        else
-        {
-            return VpResult<void>::failure(toCoreText(tr("文件包含未知实体类型。")));
-        }
-        if (format_version >= 16 &&
-            !readAssociativeArrayData(stream, entity.associative_array, format_version))
-        {
-            return VpResult<void>::failure(toCoreText(tr("文件包含无效关联阵列数据。")));
-        }
-        loaded_entities.push_back(entity);
-        maximum_id = std::max(maximum_id, entity.id);
+        maximum_id = std::max(maximum_id, entity.value().id);
+        loaded_entities.push_back(std::move(entity.value()));
     }
 
     quint32 legacy_block_count = 0;
@@ -641,24 +391,8 @@ VpResult<void> VpCadDocument::load(const QString& file_path)
         return VpResult<void>::failure(toCoreText(tr("文件数据不完整。")));
     }
 
-    const auto has_text_style = [&loaded_text_styles](const QString& style_name)
-    {
-        return std::any_of(loaded_text_styles.begin(), loaded_text_styles.end(),
-                           [&style_name](const VpTextStyleRecord& style)
-                           {
-                               return style.name.compare(style_name, Qt::CaseInsensitive) == 0;
-                           });
-    };
-    const auto has_dimension_style = [&loaded_dimension_styles](const QString& style_name)
-    {
-        return std::any_of(loaded_dimension_styles.begin(), loaded_dimension_styles.end(),
-                           [&style_name](const VpDimensionStyleRecord& style)
-                           {
-                               return style.name.compare(style_name, Qt::CaseInsensitive) == 0;
-                           });
-    };
-    const auto validate_entity = [&has_text_style,
-                                  &has_dimension_style](const VpEntityRecord& entity) -> QString
+    const auto validate_entity = [&loaded_text_styles,
+                                  &loaded_dimension_styles](const VpEntityRecord& entity) -> QString
     {
         QString text_style_name;
         if (entity.type == VpEntityType::Text)
@@ -673,12 +407,13 @@ VpResult<void> VpCadDocument::load(const QString& file_path)
         {
             text_style_name = std::get<VpLeaderEntity>(entity.geometry).style_name;
         }
-        if (!text_style_name.isEmpty() && !has_text_style(text_style_name))
+        if (!text_style_name.isEmpty() && !hasDocumentStyle(loaded_text_styles, text_style_name))
         {
             return QStringLiteral("实体引用了不存在的文字样式。");
         }
         if (entity.type == VpEntityType::LinearDimension &&
-            !has_dimension_style(std::get<VpLinearDimensionEntity>(entity.geometry).style_name))
+            !hasDocumentStyle(loaded_dimension_styles,
+                              std::get<VpLinearDimensionEntity>(entity.geometry).style_name))
         {
             return QStringLiteral("标注引用了不存在的标注样式。");
         }

@@ -99,7 +99,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `sgraphDocument/` | `vp_cad_document.h` 及 `vp_cad_document*.cpp` | `VpCadDocument` 唯一权威状态：实体、图层、图层状态、文字/尺寸样式、绘图设置、文件路径与撤销/重做栈；实现按 base、history、io、audit、color_layer、layer_state、text_style、dimension_style 分拆 | `smartCore`、`smartGeometry`、Qt Core/Gui |
 |  | `vp_document_transaction.h/.cpp` | `VpDocumentTransaction`：暂存变更，显式 `commit()` 才生成一个历史项 |  |
-|  | `vp_entity_binary_io`、`vp_dimension_binary_io`、`vp_hatch_binary_io`、`vp_associative_array_io`、`vp_document_style_io` | 实体、尺寸、Hatch、关联阵列与样式表的二进制读写及格式版本分支 |  |
+|  | `vp_entity_binary_io`、`vp_point_binary_io`、`vp_dimension_binary_io`、`vp_hatch_binary_io`、`vp_associative_array_io`、`vp_document_style_io` | 实体、尺寸、Hatch、关联阵列与样式表的二进制读写及格式版本分支 |  |
 |  | `vp_document_recovery_manager`、`vp_document_audit`、`vp_plot_style_table`、`vp_toolpath_document` | 恢复副本 `.vectorpath.sv$`、文档审计、CTB/STB 打印样式、刀路排序的事务提交 |  |
 
 #### sgraphCommands
@@ -138,23 +138,6 @@ flowchart LR
 |  | `vp_shortcut_manager`/`vp_shortcut_dialog`、`vp_vector_import_dialog`、`vp_toolpath_sort_dialog`、`vp_toolpath_simulation_controller`、`vp_quick_entity_operation` | 快捷键绑定与冲突检查、导入对话框、刀路排序与仿真、快捷实体操作 |  |
 |  | `sgraphDesignSystem/vp_design_token.h`、`vp_theme_manager.h/.cpp`、三套主题 JSON、`vp_icon_provider`、`vp_proxy_style` | 设计 token、主题加载与应用、主题自适应语义图标、Qt 代理样式 |  |
 |  | `vp_application_settings_migration.h/.cpp` | `migrateMissingApplicationSettings()`：只复制新位置缺失的键，读取或写入失败返回 -1 |  |
-
-#### sgraphTests
-
-| 目录 | 代表文件 | 职责 | 依赖 |
-| --- | --- | --- | --- |
-| `sgraphTests/` | `vp_core_tests.vcxproj`、`vp_core_test_main.cpp` | `vectorPathCoreTests`：4 个纯核心套件，不创建 Qt 应用、不加载 Qt DLL | `smartCore`、`smartGeometryCore`、`smartDocument` 等被测目标 |
-|  | `vp_desktop_tests.vcxproj`、`vp_desktop_test_main.cpp`、`vp_test_runner.h` | `vectorPathDesktopTests`：34 个 Qt 套件，含位图 smoke 共 40 项检查 |  |
-|  | 38 个 `*_test.cpp` 及可选 `vp_id_collection_benchmark.vcxproj` | 覆盖结果类型、几何、文档、IO、视口、曲线、标注、图层、GUI 与刀路；`--list-suites` 列套件，控件测试需 `QT_QPA_PLATFORM=offscreen` |  |
-
-#### sgraphVectorBenchmark
-
-| 目录 | 代表文件 | 职责 | 依赖 |
-| --- | --- | --- | --- |
-| `sgraphVectorBenchmark/` | `vp_bitmap_benchmark.vcxproj` | 可选 `smartBitmapVectorBenchmark`，不参与解决方案默认生成 | `smartIo`、`smartDocument`、`smartGeometry` |
-|  | `src/vp_bitmap_benchmark_types.h`、`generator`、`validation`、`report` | case/算法摘要/结果/选项模型、固定种子合成图、轮廓哈希与回栅格验证、manifest 与 HTML 报告 |  |
-|  | `src/vp_bitmap_flood_baseline.cpp` | 逐像素 flood fill 基线，仅用于正确性与性能参照 |  |
-|  | `src/vp_bitmap_vector_benchmark.cpp` | 参数解析、三算法重复计时取中位数、诊断输出；结果目录按日期序号命名并被 Git 忽略 |  |
 
 #### sgraphBuildTools
 
@@ -223,7 +206,7 @@ flowchart LR
 - [使用说明与快捷键](#user-guide) · [编码规范](vp_coding_style.md)
 - [功能与路线](#features) · [测试与验证](#testing) · [性能与内存](#performance)
 - [位图矢量化算法](#bitmap)
-- [位图基准说明](../sgraphVectorBenchmark/README.md) · [协作约束](../AGENTS.md)
+- [协作约束](../AGENTS.md)
 
 ---
 
@@ -248,7 +231,7 @@ flowchart TD
 ```
 
 根 `vectorPath.sln` 是唯一的构建入口；各模块 `.vcxproj` 显式登记源文件和依赖。
-默认“生成解决方案”只构建应用及依赖，测试与性能项目单独生成；纯核心用
+默认“生成解决方案”构建应用及全部依赖。单独构建纯几何核心时，使用
 `/p:VpCoreOnly=true` 只构建无 Qt 目标。最后的 CMake 入口留在 Git 提交 `12fb231`，
 当前不调用 vendor 自带 CMake，详见 [构建](#building)。
 
@@ -265,8 +248,6 @@ flowchart TD
 - `sgraphRender`：视口、选择、对象捕捉、预览和绘制编辑；把辅助绘图状态交给纯核心。
 - `sgraphGui`：Ribbon、工作区、主题、对话框、主窗口和旧 QSettings 缺失键迁移。
 - `sgraphApp`：应用组装、Qt 配置、翻译和设置迁移调用。
-- `sgraphTests`：两个普通测试可执行程序，保留 38 个分进程套件及可选集合基准。
-- `sgraphVectorBenchmark`：按需构建的位图生成器、基准和输出检查；样本与报告仅本地生成，结果目录全部忽略。
 - `sgraphBuildTools`：各工程共用的 MSBuild 属性与部署目标（`vp_defaults.props`、`vp_common.props`、`vp_build.targets`）。
 - `sgraphThirdParty`：原样引入的第三方源码与运行组件；`vp_*.vcxproj` 在该目录统一接入上游源码。
 
@@ -298,7 +279,7 @@ flowchart TD
 - 首次启动依次读取的旧设置位置 `smartCamLearning/smartCam`、
   `smartCadLearning/smartGraphics`，以及旧 `smartCam.stb`、`smartCad.stb` 打印样式名。
 - 已持久化的 Qt object name、状态栏样式选择器和 DXF XDATA 应用名 `SMARTCAD`。
-- 旧 CMake 构建变量已随自研 CMake 入口退出；测试项目在解决方案中按需单独生成。
+- 自研工程使用原生 Visual Studio 解决方案与 MSBuild。
 
 ### 相关文档
 
@@ -534,14 +515,8 @@ Qt SDK 不放入仓库，构建只使用本机已安装的 SDK。纯核心模式
 
 ### 解决方案结构
 
-解决方案包含 16 个原生 `.vcxproj`，按磁盘目录分组显示：
-
-- 默认“生成解决方案”构建应用及其依赖共 12 个项目。
-- 三个测试/基准项目（`vp_core_tests`、`vp_desktop_tests`、`vp_id_collection_benchmark`）
-  和位图基准项目保留在解决方案中，但不参与默认生成；在 VS 中右键单独生成，或用下面的
-  MSBuild 命令构建。
-- 单元测试和性能基准共用 `vp_common.props`、`vp_defaults.props`、`vp_build.targets`
-  三个公共属性文件，工程里只包含源文件列表和模块级配置。
+解决方案包含 12 个原生 `.vcxproj`，按磁盘目录分组，默认构建应用及全部依赖。
+各项目共用 `vp_common.props`、`vp_defaults.props` 和 `vp_build.targets`。
 
 ### 命令行构建
 
@@ -575,63 +550,12 @@ msbuild sgraphGeometry/vp_geometry_core.vcxproj /m /p:Configuration=Release /p:P
 个人路径写进已忽略的 `vp_local.props`，不要提交到工程文件。
 
 应用项目（`vp_app`）生成后由 `VpDeployRuntime` 目标部署 Qt DLL、插件、`qt_zh_CN.qm`
-翻译、Qt ADS 与 LibreDWG 工具，并调用 `windeployqt`。测试和基准项目不打部署步骤，
-运行测试时按下节设置环境变量。
-
-### 测试
-
-先生成测试程序，再按套件运行：
-
-```powershell
-msbuild sgraphTests/vp_core_tests.vcxproj /m /p:Configuration=Release /p:Platform=x64
-msbuild sgraphTests/vp_desktop_tests.vcxproj /m /p:Configuration=Release /p:Platform=x64
-
-$output = "build/msbuild/64/Release"
-& "$output/vectorPathCoreTests.exe" --list-suites
-& "$output/vectorPathCoreTests.exe" <套件名>
-& "$output/vectorPathDesktopTests.exe" --list-suites
-& "$output/vectorPathDesktopTests.exe" <套件名>
-```
-
-- 核心测试 4 个套件，桌面测试 38 个套件，两类程序都支持 `--list-suites` 列出名称。
-- 桌面套件按注册表分别以 AppLess、Core、Gui 或 Widgets 初始化；Widgets 套件需要离屏
-  平台。运行时设置：
-
-  ```powershell
-  $env:QT_QPA_PLATFORM = "offscreen"
-  $env:QT_QPA_PLATFORM_PLUGIN_PATH = "<Qt>/plugins/platforms"
-  $env:PATH = "<Qt>/bin;" + $env:PATH
-  ```
-
-- DWG 相关套件需要 LibreDWG 工具；未部署到程序目录时用
-  `$env:VECTORPATH_LIBREDWG_DIR = "<仓库>/sgraphThirdParty/libredwg-0.14-win64"` 指定。
-- 运行全部套件可以循环：
-
-  ```powershell
-  $exe = "$output/vectorPathDesktopTests.exe"
-  & $exe --list-suites | ForEach-Object { & $exe $_; if ($LASTEXITCODE -ne 0) { throw "套件 $_ 失败" } }
-  ```
-
-### 性能基准
-
-```powershell
-msbuild sgraphTests/vp_id_collection_benchmark.vcxproj /m /p:Configuration=Release /p:Platform=x64
-msbuild sgraphVectorBenchmark/vp_bitmap_benchmark.vcxproj /m /p:Configuration=Release /p:Platform=x64
-
-& "build/msbuild/64/Release/vectorPathIdCollectionBenchmark.exe"
-& "build/msbuild/64/Release/smartBitmapVectorBenchmark.exe" --smoke --cases 20 --output build/benchmark-smoke
-```
-
-位图基准支持 `--cases`、`--seed`、`--threads`、`--repetitions`、`--output` 和
-`--smoke`。输出目录只保留 `manifest.json` 与 `bitmap_vector_benchmark_report.html`，
-样本、清单和报告仅本地保存，整个结果目录由 Git 忽略。样本生成与结果说明见
-[sgraphVectorBenchmark/README.md](../sgraphVectorBenchmark/README.md)。
+翻译、Qt ADS 与 LibreDWG 工具，并调用 `windeployqt`。
 
 ### CI
 
-`.github/workflows/windows-ci.yml` 用 MSBuild 直接构建解决方案：core 任务构建无 Qt
-核心及其测试并运行 4 个套件；build 任务在 x86/x64 Release 上构建解决方案、测试程序和
-基准程序，运行全部套件，再跑一次 20 份样本的位图 smoke 并校验输出目录布局。
+`.github/workflows/windows-ci.yml` 中的 core 任务独立构建 x64 Debug 和 Release 的
+无 Qt 几何核心，build 任务在 Win32 和 x64 上构建 Release 桌面解决方案。
 
 桌面任务从 Qt 官方下载固定版本
 [Qt/MSBuild 3.5.0 ZIP](https://download.qt.io/official_releases/vsaddin/3.5.0/qt-vsaddin-msbuild-3.5.0.zip.mirrorlist)，
@@ -653,46 +577,18 @@ SARibbon 2.9.0 与 Qt ADS 4.4.1 源码。GNU LibreDWG 0.14 仍作为外部 Windo
 - 找不到 Qt/MSBuild：安装 Qt VS Tools，或将官方 ZIP 解压后设置 `QtMsBuild`。
 - 找不到编译器：在 Visual Studio Installer 中补装 C++ 桌面工具和 v143。
 - 应用缺 DLL：重新生成应用，确认 `VpDeployRuntime` 完成部署。
-- 未生成测试或基准：它们在解决方案中默认不生成，右键单独生成或用上面的 MSBuild 命令。
 
 ---
 
 ## <a id="testing"></a> 测试与验证
 
-### 测试程序
+### 当前验证方式
 
-普通测试编入两个可执行程序，每个套件独立进程运行：
+Windows CI 检查桌面应用及无 Qt 几何核心的构建。原有测试和基准工程已移除，
+历史套件和样本结果不能代表当前版本。新功能仍需按[协作约束](../AGENTS.md)
+编写自动测试，覆盖主要行为、边界和错误路径。
 
-| 程序 | 套件数 | 内容 |
-| --- | ---: | --- |
-| `vectorPathCoreTests` | 4 | 无 Qt：`vectorPathCoreResultTests`、`vectorPathGeometryCoreTests`、`vectorPathIdCollectionTests`、`vectorPathDraftingStateTests`。 |
-| `vectorPathDesktopTests` | 34 | 文档、图层、视口、捕捉、编辑、注释、IO、界面、主题、快捷键等桌面套件。 |
-
-`--list-suites` 列出名称，`<套件名>` 运行单个套件。构建和运行环境（`QT_QPA_PLATFORM`、
-`QT_QPA_PLATFORM_PLUGIN_PATH`、`VECTORPATH_LIBREDWG_DIR`）见 [构建](#building)。
-
-桌面验证合计 40 项 = 38 个套件 + 20 样本位图 smoke + 基准输出布局检查。
-
-### 当前验证结果
-
-2026-09-23，Windows 11、VS2022 v143、Qt 5.12.10：
-
-| 配置 | 测试 | 启动 |
-| --- | --- | --- |
-| 桌面 x64 Release | 40/40 通过 | 存活 4 秒，错误日志为空 |
-| 桌面 x64 Debug | 40/40 通过 | 存活 4 秒，错误日志为空 |
-| 桌面 Win32 Release | 40/40 通过 | 存活 4 秒，错误日志为空 |
-| 桌面 Win32 Debug | 40/40 通过 | 存活 4 秒，错误日志为空 |
-| 无 Qt 核心 x64 Release | 4/4 通过，ID 基准可构建 | 控制台验证 |
-| 无 Qt 核心 x64 Debug | 4/4 通过 | 控制台验证 |
-
-- 启动验证使用 offscreen 平台，只证明进程可存活，不代表人工视觉验收，也未自动截图。
-- 连续同配置构建后 381 个对象文件与 Qt 配置缓存时间戳不变，没有重复执行 qmake 配置提取。
-- 16 个原生工程的 494 个源文件、资源和工程引用与文件系统一致。
-- CI 的 Qt/MSBuild 3.5.0 下载、SHA-256 校验与解压步骤已在本地演练；远端 CI 结果以
-  Actions 运行记录为准。
-
-### 覆盖范围
+### 按改动选择的回归检查
 
 - 文档：新建、打开、保存、撤销重做、图层与样式、审计、恢复、原生格式 1–24 版本兼容。
 - 几何：六种曲线、样条/椭圆逼近、布尔运算、多边形测量、栅格/正交/追踪状态。
@@ -700,11 +596,10 @@ SARibbon 2.9.0 与 Qt ADS 4.4.1 源码。GNU LibreDWG 0.14 仍作为外部 Windo
   夹点五种模式、拉伸、加长。
 - 捕捉与界面：对象捕捉类型、极轴追踪、命令行补全、属性面板、快捷键冲突、主题与缩放。
 - IO：DXF/DWG 往返、SVG 导入、位图矢量化、填充与去重。
-- 基准：位图正确性（回栅格像素比对）与性能计时。
 
-### 位图基准
+### 历史位图基准
 
-基准程序与软件导入共用 `bitmapToVectorResult()`，验证色块数量、颜色、像素面积、闭合
+当时的基准程序与软件导入共用 `bitmapToVectorResult()`，验证色块数量、颜色、像素面积、闭合
 轮廓、端点、边消费、孔洞方向、规范化哈希、单/多线程一致性，以及重新栅格化后的像素
 一致性；覆盖斜对角、棋盘格、孔洞、分叉、细线、随机矩形和合成图案。
 
@@ -716,10 +611,8 @@ SARibbon 2.9.0 与 Qt ADS 4.4.1 源码。GNU LibreDWG 0.14 仍作为外部 Windo
 | 5000 份大图样本 | 5000/5000 | 1,216,018.72 ms | 279,075.69 ms | 102,223.19 ms | 11.90× | 384.1 MB |
 
 5000 份样本的逐文件加速比 P10/P50/P90 为 2.88× / 13.70× / 27.80×，其中 4010 张是
-4096×4096 图片。原固定图片、HTML 与 manifest 已移除，当前生成器使用合成图案，**不能**
-用相同种子复现旧输入；这些数字只说明当时的硬件与输入分布。
+4096×4096 图片。原始样本和基准程序已移除，以上数字仅反映当时的硬件和输入分布。
 
-样本生成、运行参数与输出约定见 [sgraphVectorBenchmark/README.md](../sgraphVectorBenchmark/README.md)，
 算法细节见 [位图矢量化](#bitmap)。
 
 ### 验收口径
@@ -751,9 +644,9 @@ SARibbon 2.9.0 与 Qt ADS 4.4.1 源码。GNU LibreDWG 0.14 仍作为外部 Windo
 | 集合批量删除 `eraseRecordsById()` | 先收集待删 ID，再对实体数组做一次稳定压缩 | 删除复杂度由 O(N×K) 降到 O(N+K)，幸存实体顺序不变 | 事务准备、历史保留、通知与绘制 |
 | 事务顺序快照 | 仅当显式重排且顺序真的变化时才保存前后 ID | 普通历史项不再无条件保留全量 ID 数组 | 大几何版本、整表样式历史 |
 | 新实体暂存 | 11 个创建入口把局部实体移入事务暂存数组 | 少一次几何载荷复制 | 提交/撤销/重做仍需复制 |
-| 位图游程算法 | 水平游程、行间连接、并查集、轮廓压缩、受控并行 | 可对照 flood fill、串行与并行结果 | 导入链路与分阶段峰值 |
+| 位图游程算法 | 水平游程、行间连接、并查集、轮廓压缩、受控并行 | 串行与并行结果一致 | 导入链路与分阶段峰值 |
 
-单次基准复验：30,000 条记录删除 6,000 条，参考实现 144.856 ms，新实现 1.2951 ms；
+历史单次基准复验中，30,000 条记录删除 6,000 条，参考实现 144.856 ms，新实现 1.2951 ms；
 实体复制 6,000 → 0 次，累计复制流量 6,144,000 → 0 字节。该结果只测集合删除函数，
 不含事务准备、历史保存与首帧绘制。
 
@@ -813,15 +706,13 @@ SARibbon 2.9.0 与 Qt ADS 4.4.1 源码。GNU LibreDWG 0.14 仍作为外部 Windo
 - 报告只包含：基线提交、固定输入、正确性结果、操作时间、内存与复制指标、已知退化、
   是否达标。
 
-相关记录：[测试与验证](#testing)、[位图矢量化](#bitmap)、
-[sgraphTests/vp_id_collection_benchmark.cpp](../sgraphTests/vp_id_collection_benchmark.cpp)。
+相关记录见[测试与验证](#testing)和[位图矢量化](#bitmap)。
 
 ---
 
 ## <a id="bitmap"></a> 位图矢量化
 
-> 适用版本：`v0.2.0-alpha.1`。范围：正式游程矢量化算法、四邻域 flood fill 基线、基准生成/
-> 验证/报告、专项测试与维护约定。文中不包含逐函数源码讲解与历史重构记录。
+> 本节说明正式游程矢量化算法、验证方法与历史性能数据。
 
 ### 1. 定位与边界
 
@@ -833,7 +724,7 @@ SARibbon 2.9.0 与 Qt ADS 4.4.1 源码。GNU LibreDWG 0.14 仍作为外部 Windo
 - 适合：像素画、图标、标志、离散色块图、扫描后已规整颜色的图片。
 - 非目标：K-means 等颜色聚类、Potrace、Bézier 拟合或曲线平滑、去噪、主动减少颜色。
 - 不承诺所有图片都比逐像素方案快；内部多线程是同步等待，不等于 UI 后台异步。
-- flood fill 只存在于 benchmark，用作正确性 oracle 与性能基线，不进入 `smartIo` 正式调用链。
+- 历史测量用四邻域 flood fill 作对照，正式导入仅使用游程算法。
 
 ### 2. 核心定义与不变量
 
@@ -917,9 +808,6 @@ max(A.begin_x, B.begin_x) < min(A.end_x, B.end_x)
 | `VpDisjointSet` | `parent` 加 8 位 `rank`，仅调用线程访问，无锁 |
 | `VpNormalizedSegment` | block/color/direction/fixed/low/high，只在压缩函数内部存在 |
 
-基准侧另有 case、算法摘要、case 结果、运行选项与验证结果结构，位于
-`sgraphVectorBenchmark/src/vp_bitmap_benchmark_types.h`。
-
 ### 5. 关键函数职责
 
 | 函数 | 位置 | 职责 |
@@ -933,9 +821,6 @@ max(A.begin_x, B.begin_x) < min(A.end_x, B.end_x)
 | `compressSegments` | `vp_bitmap_contour_stitcher.cpp` | 拒绝零长度；归一化后按全字段排序；重叠即失败；首尾相接的共线边合并；还原有向边 |
 | `stitchSegments` | `vp_bitmap_contour_stitcher.cpp` | 每个 block 建 outgoing 表，按转向优先级追踪未用边；闭环后简化、规范化并稳定排序 |
 | `simplifyLoop` / `canonicalizeLoop` | `vp_bitmap_contour_stitcher.cpp` | 用二维叉积删除共线点；旋转到字典序最小的 `(y,x)` 首点，不反转方向 |
-| `bitmapToVectorFloodFill` | `vp_bitmap_flood_baseline.cpp` | 逐像素 BFS 基线，固定单线程；与正式算法共享压缩、闭环与 SVG 输出 |
-| `validateBitmapBenchmarkCase` | benchmark validation | fail-fast 校验三算法一致性与回栅格 |
-| `writeBitmapBenchmarkReport` | benchmark report | 聚合、分位数与 HTML 报告 |
 
 闭环失败路径（错误文本直接传播，不静默丢弃）：闭合前重复使用线段、开放端点或无 outgoing、
 同优先级候选并列、guard 超过本 block 边数仍未闭合、简化后少于三个顶点。
@@ -960,40 +845,24 @@ max(A.begin_x, B.begin_x) < min(A.end_x, B.end_x)
 5. 每个 loop 旋转到固定首点，contour 再按 color/`block_id`/首点稳定排序；
 6. SVG 用 `QMap` 按颜色输出，配合整数坐标与固定数字格式。
 
-因此**相同输入与设置下，单线程与多线程的 SVG 字节完全一致**；该结论由专项测试与基准验证
-第 3 项双重锁定，任何并行分片、编号或规范化改动都必须重新证明它。
+相同输入与设置下，单线程与多线程的 SVG 字节应完全一致。
+修改并行分片、编号或规范化逻辑时，必须重新验证这一点。
 
 `bitmapToVectorResult()` 与 `bitmapToSvgData()` 均同步返回，调用线程被占满全程。GUI 若需异步，
 必须在外层复制 `QImage` 与 settings 到后台任务，再把结果安全投递回 GUI 线程。
 
 ### 7. 正确性验证
 
-基准对每个 case 跑三条路径：flood fill（oracle）、游程单线程（`worker=1`）、游程自动多线程
-（N/auto），三者都用 `ignore_background=false`。验证顺序为 fail-fast：
+历史测量对比了四邻域 flood fill、游程单线程和游程自动多线程三条路径，均设置
+`ignore_background=false`。对比项包括组件数、规范化轮廓、单线程与多线程的 SVG
+字节、SVG 重新解析结果和回栅格后的逐像素颜色。
 
-1. 三算法 `component_count` 相同；
-2. 三算法规范轮廓 SHA-256（`contourHash`）相同；
-3. `serial.svg_data` 与 `parallel.svg_data` 字节相同；
-4. 三份 SVG 都能被项目 SVG parser 重新解析；
-5. flood / serial / parallel 轮廓回栅格后与源图逐像素相同。
-
-第 5 步由 `rasterize()`（even-odd 扫描线填充）加 `compareImage()`（透明像素统一为
-`(0,0,0,0)`，不匹配标红生成 difference 图）完成，独立于正式 SVG renderer。任一失败立即写
-error 并保留最近 difference，全部通过才置 `passed=true`。
-
-专项 Qt Test 位于 `VpSvgVectorImportTest`，编入 `vectorPathDesktopTests`，用
-`vectorPathSvgVectorImportTests` 参数单独启动进程：
-
-| 用例 | 锁定内容 |
-| --- | --- |
-| `vectorizesSolidBitmapAsOneRegion` | 300×300 单色 → 单游程/单组件/矩形闭环 |
-| `keepsDiagonalPixelsAsSeparateContours` | 2×2 中两个对角红点 → 两个轮廓，四邻域端点不连接 |
-| `vectorizesSplitMergeRunsWithSameParallelResult` | worker=1 与 worker=4 的组件、轮廓、SVG 字节一致 |
-| `vectorizesHoleAsTwoClosedContours` | 挖孔矩形 → 一个组件、外环加内环两个闭合轮廓（even-odd） |
+修改算法时，应验证单色矩形只有一个闭环、对角接触的同色像素相互分离、带孔矩形
+包含内外两个闭环，以及游程分叉和汇合时不同线程数的结果一致。
 
 历史正确性结果为 1000/1000 与 5000/5000（失败 0）。
 
-### 8. 性能测量与口径
+### 8. 历史性能测量与口径
 
 **1000 文件相对均衡测试**
 
@@ -1026,46 +895,22 @@ error 并保留最近 difference，全部通过才置 `passed=true`。
 - `peakWorkingSet()` 读 Windows `GetProcessMemoryInfo` 的 `PeakWorkingSetSize`，是进程生命周期
   峰值，不是单 case 峰值；不要在报告里把它当成算法工作内存。
 - 5000 组中 index 990 起固定 4096×4096，共 4010 张 4K，代表大图耐久压力而非均衡样本；
-  以上为历史测量，新结果需在本地用保留的生成器、验证器和报告重新生成。
-
-**运行与退出码**
-
-```powershell
-msbuild sgraphVectorBenchmark/vp_bitmap_benchmark.vcxproj /m /p:Configuration=Release /p:Platform=x64
-build/msbuild/64/Release/smartBitmapVectorBenchmark.exe --cases 1000 --seed 20260727
-```
-
-| 退出码 | 含义 |
-| --- | --- |
-| 0 | 全部 case 通过 |
-| 1 | 生成、报告等前置步骤失败 |
-| 2 | 存在 case 验证失败 |
-| 3 | 临时数据清理失败 |
-
-**输出目录约定**：成功运行结束后只保留 `manifest.json` 与
-`bitmap_vector_benchmark_report.html`；`cases/` 与 `failures/` 被 `removeTemporaryArtifacts()`
-递归删除，整个结果目录由 Git 忽略。manifest 中的 `file` 只是运行期输入路径元数据，cases 已
-清理，因此它不是长期 PNG 包。CI 用 `--smoke --cases 20` 运行，要求顶层条目排序后恰好为这两个
-文件，且 manifest 的 `case_count` 与 `cases` 数量均为 20，任一不满足即失败。
+  新的测量需另行记录样本、硬件、线程配置和计时方法。
 
 ### 9. 维护要点
 
 | 改动点 | 必须同步 |
 | --- | --- |
-| 背景规则 | 正式与 baseline 两处 `effectiveColor`、专项测试、manifest 颜色口径 |
-| 连通规则 | 半开区间与严格重叠定义、diagonal 用例、flood 参照实现 |
+| 背景规则 | `effectiveColor`、透明与背景色的边界用例 |
+| 连通规则 | 半开区间与严格重叠定义、对角像素分离 |
 | 边方向 | 游程左右边、`appendBoundary`、`turnPriority`、孔洞与回栅格结果 |
 | 并行分片 | 固定下标写入、稳定 `run_id`、future 生命周期与异常路径 |
-| 轮廓规范化 | `contourHash`、SVG 字节一致性、历史基准可比性 |
+| 轮廓规范化 | 轮廓顺序、SVG 字节一致性、历史数据可比性 |
 | SVG 格式 | parser 验证、GUI 消费边界、字节确定性 |
-| 生成器 | seed 可复现性与类别/尺寸说明 |
-| 计时与报告 | 是否预热、保留第几次 metrics、中位数与分位数口径 |
-| 输出清理 | CI 布局检查与 benchmark `README.md` |
 
 ### 10. 相关文档
 
 - [概览与代码库参考](#codebase)
 - [测试与验证](#testing)
-- [位图基准说明](../sgraphVectorBenchmark/README.md)
 - [项目 README](../README.md)
 

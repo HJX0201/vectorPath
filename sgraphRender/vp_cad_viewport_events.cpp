@@ -16,8 +16,9 @@ namespace
 constexpr double kMinimumZoom = 0.01;
 constexpr double kMaximumZoom = 10000.0;
 
-// 判断当前工具是否需要光标预览。
-bool toolHasCursorPreview(VpToolMode tool_mode)
+} // namespace
+
+bool VpCadViewport::toolHasCursorPreview(VpToolMode tool_mode)
 {
     return tool_mode == VpToolMode::Move || tool_mode == VpToolMode::Copy ||
            tool_mode == VpToolMode::Rotate || tool_mode == VpToolMode::Scale ||
@@ -33,8 +34,6 @@ bool toolHasCursorPreview(VpToolMode tool_mode)
            tool_mode == VpToolMode::Leader || dimensionTypeForToolMode(tool_mode).has_value() ||
            tool_mode == VpToolMode::Hatch;
 }
-
-} // namespace
 
 void VpCadViewport::initializeGL()
 {

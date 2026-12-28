@@ -1,5 +1,7 @@
 #include "vp_associative_array_io.h"
 
+#include "vp_point_binary_io.h"
+
 #include <cmath>
 
 namespace Vp
@@ -8,18 +10,6 @@ namespace
 {
 
 constexpr quint32 kMaximumPointCount = 1'000'000U;
-
-// 写入一个二维点。
-void writePoint(QDataStream& stream, const VpPoint2d& point)
-{
-    stream << point.x << point.y;
-}
-
-// 读出一个二维点。
-void readPoint(QDataStream& stream, VpPoint2d& point)
-{
-    stream >> point.x >> point.y;
-}
 
 // 按图元类型写入几何数据。
 void writeGeometry(QDataStream& stream, VpEntityType type, const VpEntityGeometry& geometry)

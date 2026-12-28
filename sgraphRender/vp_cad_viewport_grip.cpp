@@ -13,23 +13,6 @@ namespace Vp
 namespace
 {
 
-constexpr double kPi = 3.14159265358979323846;
-
-// 按角度计算圆弧上的点。
-VpPoint2d arcPoint(const VpArcEntity& arc, double angle)
-{
-    const double radians = angle * kPi / 180.0;
-    return {arc.center.x + (arc.radius * std::cos(radians)),
-            arc.center.y + (arc.radius * std::sin(radians))};
-}
-
-// 把角度归一化到 [0,360)。
-double normalizedAngle(double angle)
-{
-    const double result = std::fmod(angle, 360.0);
-    return result < 0.0 ? result + 360.0 : result;
-}
-
 // 为一个图元追加夹点。
 void appendGrip(std::vector<VpGripHandle>& grips, const VpEntityRecord& entity, VpGripRole role,
                 std::size_t index, const VpPoint2d& point)

@@ -18,25 +18,6 @@ namespace Vp
 namespace
 {
 
-// 判断当前工具是否需要光标预览。
-bool toolHasCursorPreview(VpToolMode tool_mode)
-{
-    return tool_mode == VpToolMode::Move || tool_mode == VpToolMode::Copy ||
-           tool_mode == VpToolMode::Rotate || tool_mode == VpToolMode::Scale ||
-           tool_mode == VpToolMode::Mirror || tool_mode == VpToolMode::Trim ||
-           tool_mode == VpToolMode::Extend || tool_mode == VpToolMode::Break ||
-           tool_mode == VpToolMode::Join || tool_mode == VpToolMode::Explode ||
-           tool_mode == VpToolMode::Stretch || tool_mode == VpToolMode::Lengthen ||
-           tool_mode == VpToolMode::Fillet || tool_mode == VpToolMode::Chamfer ||
-           tool_mode == VpToolMode::Blend || tool_mode == VpToolMode::Align ||
-           tool_mode == VpToolMode::ArrayRect || tool_mode == VpToolMode::ArrayPolar ||
-           tool_mode == VpToolMode::ArrayPath || tool_mode == VpToolMode::ArrayEdit ||
-           tool_mode == VpToolMode::SplineEdit || tool_mode == VpToolMode::Offset ||
-           tool_mode == VpToolMode::Text || tool_mode == VpToolMode::MText ||
-           tool_mode == VpToolMode::Leader || dimensionTypeForToolMode(tool_mode).has_value() ||
-           tool_mode == VpToolMode::Hatch;
-}
-
 // 按图层线型设置画笔样式。
 void applyLayerLineType(QPen& pen, const QString& line_type)
 {
@@ -170,7 +151,9 @@ void VpCadViewport::drawPreview(QPainter& painter)
         painter.restore();
     }
     drawObjectSnapMarker(painter);
-    if (!m_first_point.has_value() && m_input_points.empty() && !toolHasCursorPreview(m_tool_mode))
+    if (!m_first_point.has_value() && m_input_points.empty() &&
+        !toolHasCursorPreview(m_tool_mode) && m_tool_mode != VpToolMode::ArrayEdit &&
+        m_tool_mode != VpToolMode::SplineEdit)
     {
         return;
     }

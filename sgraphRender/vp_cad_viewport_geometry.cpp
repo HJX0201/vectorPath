@@ -57,6 +57,98 @@ bool lineSegmentIntersection(const VpLineEntity& first_line, const VpLineEntity&
 
 } // namespace
 
+double normalizedAngle(double angle)
+{
+    const double result = std::fmod(angle, 360.0);
+    return result < 0.0 ? result + 360.0 : result;
+}
+
+double counterClockwiseSpan(double start_angle, double end_angle)
+{
+    return normalizedAngle(end_angle - start_angle);
+}
+
+VpPoint2d arcPoint(const VpArcEntity& arc, double angle)
+{
+    const double radians = angle * kPi / 180.0;
+    return {arc.center.x + (arc.radius * std::cos(radians)),
+            arc.center.y + (arc.radius * std::sin(radians))};
+}
+
+bool angleOnCounterClockwiseArc(double angle, const VpArcEntity& arc, double tolerance)
+{
+    return counterClockwiseSpan(arc.start_angle, angle) <=
+           counterClockwiseSpan(arc.start_angle, arc.end_angle) + tolerance;
+}
+
+std::vector<std::pair<VpPoint2d, double>>
+infiniteLineCircleIntersections(const VpLineEntity& line, const VpPoint2d& center, double radius)
+{
+    std::vector<std::pair<VpPoint2d, double>> results;
+    const double delta_x = line.end_point.x - line.start_point.x;
+    const double delta_y = line.end_point.y - line.start_point.y;
+    const double origin_x = line.start_point.x - center.x;
+    const double origin_y = line.start_point.y - center.y;
+    const double coefficient_a = (delta_x * delta_x) + (delta_y * delta_y);
+    const double coefficient_b = 2.0 * ((origin_x * delta_x) + (origin_y * delta_y));
+    const double coefficient_c = (origin_x * origin_x) + (origin_y * origin_y) - (radius * radius);
+    const double discriminant =
+        (coefficient_b * coefficient_b) - (4.0 * coefficient_a * coefficient_c);
+    if (coefficient_a <= 1.0e-18 || discriminant < -1.0e-9)
+    {
+        return results;
+    }
+    const double root = std::sqrt(std::max(0.0, discriminant));
+    for (double parameter : {(-coefficient_b - root) / (2.0 * coefficient_a),
+                             (-coefficient_b + root) / (2.0 * coefficient_a)})
+    {
+        results.push_back({{line.start_point.x + (parameter * delta_x),
+                            line.start_point.y + (parameter * delta_y)},
+                           parameter});
+    }
+    return results;
+}
+
+std::vector<VpPoint2d> circleCircleIntersections(const VpPoint2d& first_center, double first_radius,
+                                                 const VpPoint2d& second_center,
+                                                 double second_radius, double center_tolerance)
+{
+    std::vector<VpPoint2d> points;
+    const double center_distance = distance(first_center, second_center);
+    if (center_distance <= center_tolerance ||
+        center_distance > first_radius + second_radius + 1.0e-9 ||
+        center_distance < std::abs(first_radius - second_radius) - 1.0e-9)
+    {
+        return points;
+    }
+    const double along = ((first_radius * first_radius) - (second_radius * second_radius) +
+                          (center_distance * center_distance)) /
+                         (2.0 * center_distance);
+    const double height_squared = (first_radius * first_radius) - (along * along);
+    if (height_squared < -1.0e-9)
+    {
+        return points;
+    }
+    const double unit_x = (second_center.x - first_center.x) / center_distance;
+    const double unit_y = (second_center.y - first_center.y) / center_distance;
+    const VpPoint2d base{first_center.x + (along * unit_x), first_center.y + (along * unit_y)};
+    const double height = std::sqrt(std::max(0.0, height_squared));
+    points.push_back({base.x - (height * unit_y), base.y + (height * unit_x)});
+    if (height > 1.0e-8)
+    {
+        points.push_back({base.x + (height * unit_y), base.y - (height * unit_x)});
+    }
+    return points;
+}
+
+bool angleOnDirectedArc(double angle, double start_angle, double end_angle, bool is_clockwise)
+{
+    const double span =
+        normalizedAngle(is_clockwise ? start_angle - end_angle : end_angle - start_angle);
+    const double offset = normalizedAngle(is_clockwise ? start_angle - angle : angle - start_angle);
+    return offset <= span + 1.0e-7;
+}
+
 bool calculateThreePointArc(const VpPoint2d& first_point, const VpPoint2d& second_point,
                             const VpPoint2d& third_point, VpPoint2d& center, double& radius,
                             double& start_angle, double& end_angle) noexcept

@@ -1,8 +1,6 @@
 #include "vp_associative_array_geometry.h"
-#include "vp_cad_document.h"
 #include "vp_cad_viewport.h"
 #include "vp_cad_viewport_geometry.h"
-#include "vp_document_transaction.h"
 
 #include <QPainter>
 #include <algorithm>
@@ -168,19 +166,8 @@ void VpCadViewport::acceptPathArrayPoint(const VpPoint2d& world_point)
         emit commandMessage(tr("ARRAYPATH 路径必须是未包含在源对象中的直线或多段线。"));
         return;
     }
-    std::vector<VpEntityRecord> sources;
-    for (VpEntityId entity_id : m_selected_entity_ids)
-    {
-        if (const VpEntityRecord* source = entityById(entity_id))
-        {
-            sources.push_back(*source);
-        }
-    }
-    if (sources.empty() || std::any_of(sources.begin(), sources.end(),
-                                       [](const auto& source)
-                                       {
-                                           return source.associative_array.has_value();
-                                       }))
+    const auto sources = selectedRecords();
+    if (sources.empty() || hasNestedAssociativeArray(sources))
     {
         emit commandMessage(tr("ARRAYPATH 不能嵌套关联阵列，请先使用 ARRAYEDIT 或分解。"));
         return;
@@ -193,22 +180,7 @@ void VpCadViewport::acceptPathArrayPoint(const VpPoint2d& world_point)
         emit commandMessage(tr("ARRAYPATH 路径无有效长度或阵列项目总数超过 10000。"));
         return;
     }
-    auto transaction = m_document->beginTransaction(tr("路径阵列"));
-    std::vector<VpEntityId> result_ids;
-    for (std::size_t index = 0; index < sources.size(); ++index)
-    {
-        transaction->replaceEntity(sources[index].id, std::move(array[index]));
-        result_ids.push_back(sources[index].id);
-    }
-    for (std::size_t index = sources.size(); index < array.size(); ++index)
-    {
-        result_ids.push_back(transaction->addEntityCopy(std::move(array[index]), true));
-    }
-    transaction->commit();
-    m_selected_entity_ids = std::move(result_ids);
-    m_selected_entity_id = m_selected_entity_ids.front();
-    m_first_point.reset();
-    emitSelectionState();
+    commitArrayEntities(sources, std::move(array), tr("路径阵列"));
     emit commandMessage(
         tr("ARRAYPATH 已创建包含 %1 个实体的关联阵列。").arg(m_selected_entity_ids.size()));
     update();
@@ -228,14 +200,7 @@ void VpCadViewport::drawPathArrayPreview(QPainter& painter)
     {
         return;
     }
-    std::vector<VpEntityRecord> sources;
-    for (VpEntityId entity_id : m_selected_entity_ids)
-    {
-        if (const VpEntityRecord* source = entityById(entity_id))
-        {
-            sources.push_back(*source);
-        }
-    }
+    const auto sources = selectedRecords();
     const std::vector<VpEntityRecord> previews = pathArrayEntities(
         sources, *path, *m_first_point, m_array_path_item_count, m_array_path_align);
     painter.setPen(QPen(QColor(105, 219, 142), 2.0, Qt::DashLine));

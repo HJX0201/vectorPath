@@ -3,24 +3,12 @@
 #include "vp_qt_text.h"
 
 #include <QDataStream>
-#include <algorithm>
 #include <cmath>
 
 namespace Vp
 {
 namespace
 {
-
-// 判断样式集合中是否已有该名称。
-template <typename SStyle>
-bool hasStyle(const std::vector<SStyle>& styles, const QString& style_name)
-{
-    return std::any_of(styles.begin(), styles.end(),
-                       [&style_name](const SStyle& style)
-                       {
-                           return style.name.compare(style_name, Qt::CaseInsensitive) == 0;
-                       });
-}
 
 // 校验文字样式取值是否合法。
 bool validTextStyle(const VpTextStyleRecord& style)
@@ -88,7 +76,7 @@ VpResult<VpLoadedDocumentStyles> readDocumentStyles(QDataStream& stream, quint32
         VpTextStyleRecord style;
         stream >> style.name >> style.font_family >> style.fixed_height >> style.width_factor >>
             style.oblique_angle >> style.is_bold >> style.is_italic;
-        if (!validTextStyle(style) || hasStyle(loaded.text_styles, style.name))
+        if (!validTextStyle(style) || hasDocumentStyle(loaded.text_styles, style.name))
         {
             return VpResult<VpLoadedDocumentStyles>::failure(
                 toCoreText(QStringLiteral("文件文字样式数据无效。")));
@@ -96,7 +84,7 @@ VpResult<VpLoadedDocumentStyles> readDocumentStyles(QDataStream& stream, quint32
         loaded.text_styles.push_back(std::move(style));
     }
     stream >> loaded.current_text_style;
-    if (!hasStyle(loaded.text_styles, loaded.current_text_style))
+    if (!hasDocumentStyle(loaded.text_styles, loaded.current_text_style))
     {
         return VpResult<VpLoadedDocumentStyles>::failure(
             toCoreText(QStringLiteral("文件当前文字样式无效。")));
@@ -125,7 +113,7 @@ VpResult<VpLoadedDocumentStyles> readDocumentStyles(QDataStream& stream, quint32
             style.suffix >> style.suppress_trailing_zeros;
         style.linear_precision = linear_precision;
         style.angular_precision = angular_precision;
-        if (!validDimensionStyle(style) || hasStyle(loaded.dimension_styles, style.name))
+        if (!validDimensionStyle(style) || hasDocumentStyle(loaded.dimension_styles, style.name))
         {
             return VpResult<VpLoadedDocumentStyles>::failure(
                 toCoreText(QStringLiteral("文件标注样式数据无效。")));
@@ -133,7 +121,7 @@ VpResult<VpLoadedDocumentStyles> readDocumentStyles(QDataStream& stream, quint32
         loaded.dimension_styles.push_back(std::move(style));
     }
     stream >> loaded.current_dimension_style;
-    if (!hasStyle(loaded.dimension_styles, loaded.current_dimension_style) ||
+    if (!hasDocumentStyle(loaded.dimension_styles, loaded.current_dimension_style) ||
         stream.status() != QDataStream::Ok)
     {
         return VpResult<VpLoadedDocumentStyles>::failure(

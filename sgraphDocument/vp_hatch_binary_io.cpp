@@ -1,6 +1,7 @@
 #include "vp_hatch_binary_io.h"
 
 #include "vp_hatch_geometry.h"
+#include "vp_point_binary_io.h"
 #include "vp_qt_text.h"
 
 #include <QDataStream>
@@ -11,12 +12,6 @@ namespace
 {
 
 constexpr quint32 kMaximumPointCount = 1'000'000U;
-
-// 写入一个二维点。
-void writePoint(QDataStream& stream, const VpPoint2d& point)
-{
-    stream << point.x << point.y;
-}
 
 // 写入一个边界环。
 void writeLoop(QDataStream& stream, const std::vector<VpPoint2d>& loop)
@@ -40,7 +35,7 @@ bool readLoop(QDataStream& stream, std::vector<VpPoint2d>& loop)
     loop.resize(point_count);
     for (VpPoint2d& point : loop)
     {
-        stream >> point.x >> point.y;
+        readPoint(stream, point);
     }
     return stream.status() == QDataStream::Ok;
 }

@@ -6,48 +6,22 @@
 #include "vp_command_line_widget.h"
 #include "vp_dialog_service.h"
 #include "vp_document_recovery_manager.h"
-#include "vp_document_transaction.h"
-#include "vp_dxf_codec.h"
-#include "vp_geometry_types.h"
 #include "vp_icon_provider.h"
-#include "vp_layer_record.h"
 #include "vp_shortcut_manager.h"
 #include "vp_theme_manager.h"
 #include "vp_toolpath_simulation_controller.h"
 
-#include <DockAreaWidget.h>
-#include <DockManager.h>
-#include <DockWidget.h>
 #include <QAction>
 #include <QCloseEvent>
-#include <QColorDialog>
-#include <QComboBox>
-#include <QFile>
-#include <QFileDialog>
-#include <QHBoxLayout>
-#include <QHeaderView>
 #include <QKeySequence>
-#include <QLabel>
-#include <QLineEdit>
-#include <QListWidget>
 #include <QMenu>
-#include <QPushButton>
-#include <QSettings>
-#include <QShortcut>
-#include <QStatusBar>
-#include <QTextBrowser>
-#include <QTextStream>
 #include <QToolButton>
-#include <QTreeWidget>
-#include <QVBoxLayout>
 #include <SARibbonApplicationButton.h>
 #include <SARibbonBar.h>
 #include <SARibbonCategory.h>
 #include <SARibbonPanel.h>
 #include <SARibbonQuickAccessBar.h>
 #include <SARibbonTabBar.h>
-#include <algorithm>
-#include <cmath>
 
 namespace Vp
 {
@@ -180,22 +154,10 @@ void VpCadMainWindow::createRibbon()
     svg_panel->addLargeAction(m_import_svg_action);
     svg_panel->addLargeAction(m_svg_fill_action);
     svg_panel->addLargeAction(m_svg_deduplicate_action, QToolButton::MenuButtonPopup);
-    QAction* polyline_action = createAction(tr("多段线"), VpIconType::DrawPolyline);
-    QAction* rectangle_action = createAction(tr("矩形"), VpIconType::DrawRectangle);
-    registerShortcutAction(polyline_action, QStringLiteral("draw.polyline"));
-    registerShortcutAction(rectangle_action, QStringLiteral("draw.rectangle"));
-    registerToolAction(polyline_action, VpToolMode::Polyline);
-    registerToolAction(rectangle_action, VpToolMode::Rectangle);
-    connect(polyline_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Polyline);
-            });
-    connect(rectangle_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Rectangle);
-            });
+    QAction* polyline_action = createToolAction(tr("多段线"), VpIconType::DrawPolyline,
+                                                VpToolMode::Polyline, "draw.polyline");
+    QAction* rectangle_action = createToolAction(tr("矩形"), VpIconType::DrawRectangle,
+                                                 VpToolMode::Rectangle, "draw.rectangle");
     draw_panel->addLargeAction(polyline_action);
     draw_panel->addLargeAction(m_arc_action, QToolButton::MenuButtonPopup);
     draw_panel->addLargeAction(rectangle_action);
@@ -227,218 +189,58 @@ void VpCadMainWindow::createRibbon()
     }
 
     SARibbonPanel* modify_panel = modify_category->addPanel(tr("全部修改"));
-    QAction* move_action = createAction(tr("移动"), VpIconType::Move);
-    QAction* copy_action = createAction(tr("复制"), VpIconType::Copy);
-    QAction* rotate_action = createAction(tr("旋转"), VpIconType::Rotate);
-    QAction* scale_action = createAction(tr("缩放"), VpIconType::Scale);
-    QAction* mirror_action = createAction(tr("镜像"), VpIconType::Mirror);
-    QAction* trim_action = createAction(tr("修剪"), VpIconType::Trim);
-    QAction* extend_action = createAction(tr("延伸"), VpIconType::Extend);
-    QAction* break_action = createAction(tr("打断"), VpIconType::Break);
-    QAction* join_action = createAction(tr("合并"), VpIconType::Join);
-    QAction* explode_action = createAction(tr("分解"), VpIconType::Explode);
-    QAction* stretch_action = createAction(tr("拉伸"), VpIconType::Stretch);
-    QAction* lengthen_action = createAction(tr("拉长"), VpIconType::Lengthen);
-    QAction* polyline_edit_action = createAction(tr("编辑多段线"), VpIconType::PolylineEdit);
-    QAction* spline_edit_action = createAction(tr("编辑样条"), VpIconType::SplineEdit);
+    modify_panel->addLargeAction(
+        createToolAction(tr("移动"), VpIconType::Move, VpToolMode::Move, "modify.move"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("复制"), VpIconType::Copy, VpToolMode::Copy, "modify.copy"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("旋转"), VpIconType::Rotate, VpToolMode::Rotate, "modify.rotate"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("缩放"), VpIconType::Scale, VpToolMode::Scale, "modify.scale"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("镜像"), VpIconType::Mirror, VpToolMode::Mirror, "modify.mirror"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("修剪"), VpIconType::Trim, VpToolMode::Trim, "modify.trim"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("延伸"), VpIconType::Extend, VpToolMode::Extend, "modify.extend"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("打断"), VpIconType::Break, VpToolMode::Break, "modify.break"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("合并"), VpIconType::Join, VpToolMode::Join, "modify.join"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("分解"), VpIconType::Explode, VpToolMode::Explode, "modify.explode"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("拉伸"), VpIconType::Stretch, VpToolMode::Stretch, "modify.stretch"));
+    modify_panel->addLargeAction(createToolAction(tr("拉长"), VpIconType::Lengthen,
+                                                  VpToolMode::Lengthen, "modify.lengthen"));
+    modify_panel->addLargeAction(createToolAction(tr("编辑多段线"), VpIconType::PolylineEdit,
+                                                  VpToolMode::PolylineEdit,
+                                                  "modify.polyline_edit"));
+    modify_panel->addLargeAction(createToolAction(tr("编辑样条"), VpIconType::SplineEdit,
+                                                  VpToolMode::SplineEdit, "modify.spline_edit"));
     QAction* grip_action = createAction(tr("夹点编辑"), VpIconType::Grip);
     grip_action->setObjectName(QStringLiteral("smartGripAction"));
-    QAction* fillet_action = createAction(tr("圆角"), VpIconType::Fillet);
-    QAction* chamfer_action = createAction(tr("倒角"), VpIconType::Chamfer);
-    QAction* blend_action = createAction(tr("混接曲线"), VpIconType::Blend);
-    QAction* align_action = createAction(tr("对齐"), VpIconType::Align);
-    QAction* array_rect_action = createAction(tr("矩形阵列"), VpIconType::ArrayRect);
-    QAction* array_polar_action = createAction(tr("环形阵列"), VpIconType::ArrayPolar);
-    QAction* array_path_action = createAction(tr("路径阵列"), VpIconType::ArrayPath);
-    QAction* array_edit_action = createAction(tr("编辑阵列"), VpIconType::ArrayEdit);
-    QAction* offset_action = createAction(tr("偏移"), VpIconType::Offset);
-    registerShortcutAction(move_action, QStringLiteral("modify.move"));
-    registerShortcutAction(copy_action, QStringLiteral("modify.copy"));
-    registerShortcutAction(rotate_action, QStringLiteral("modify.rotate"));
-    registerShortcutAction(scale_action, QStringLiteral("modify.scale"));
-    registerShortcutAction(mirror_action, QStringLiteral("modify.mirror"));
-    registerShortcutAction(trim_action, QStringLiteral("modify.trim"));
-    registerShortcutAction(extend_action, QStringLiteral("modify.extend"));
-    registerShortcutAction(break_action, QStringLiteral("modify.break"));
-    registerShortcutAction(join_action, QStringLiteral("modify.join"));
-    registerShortcutAction(explode_action, QStringLiteral("modify.explode"));
-    registerShortcutAction(stretch_action, QStringLiteral("modify.stretch"));
-    registerShortcutAction(lengthen_action, QStringLiteral("modify.lengthen"));
-    registerShortcutAction(polyline_edit_action, QStringLiteral("modify.polyline_edit"));
-    registerShortcutAction(spline_edit_action, QStringLiteral("modify.spline_edit"));
     registerShortcutAction(grip_action, QStringLiteral("modify.grip"));
-    registerShortcutAction(fillet_action, QStringLiteral("modify.fillet"));
-    registerShortcutAction(chamfer_action, QStringLiteral("modify.chamfer"));
-    registerShortcutAction(blend_action, QStringLiteral("modify.blend"));
-    registerShortcutAction(align_action, QStringLiteral("modify.align"));
-    registerShortcutAction(array_rect_action, QStringLiteral("modify.array_rect"));
-    registerShortcutAction(array_polar_action, QStringLiteral("modify.array_polar"));
-    registerShortcutAction(array_path_action, QStringLiteral("modify.array_path"));
-    registerShortcutAction(array_edit_action, QStringLiteral("modify.array_edit"));
-    registerShortcutAction(offset_action, QStringLiteral("modify.offset"));
-    registerToolAction(move_action, VpToolMode::Move);
-    registerToolAction(copy_action, VpToolMode::Copy);
-    registerToolAction(rotate_action, VpToolMode::Rotate);
-    registerToolAction(scale_action, VpToolMode::Scale);
-    registerToolAction(mirror_action, VpToolMode::Mirror);
-    registerToolAction(offset_action, VpToolMode::Offset);
-    registerToolAction(trim_action, VpToolMode::Trim);
-    registerToolAction(extend_action, VpToolMode::Extend);
-    registerToolAction(break_action, VpToolMode::Break);
-    registerToolAction(join_action, VpToolMode::Join);
-    registerToolAction(explode_action, VpToolMode::Explode);
-    registerToolAction(stretch_action, VpToolMode::Stretch);
-    registerToolAction(lengthen_action, VpToolMode::Lengthen);
-    registerToolAction(polyline_edit_action, VpToolMode::PolylineEdit);
-    registerToolAction(spline_edit_action, VpToolMode::SplineEdit);
-    registerToolAction(fillet_action, VpToolMode::Fillet);
-    registerToolAction(chamfer_action, VpToolMode::Chamfer);
-    registerToolAction(blend_action, VpToolMode::Blend);
-    registerToolAction(align_action, VpToolMode::Align);
-    registerToolAction(array_rect_action, VpToolMode::ArrayRect);
-    registerToolAction(array_polar_action, VpToolMode::ArrayPolar);
-    registerToolAction(array_path_action, VpToolMode::ArrayPath);
-    registerToolAction(array_edit_action, VpToolMode::ArrayEdit);
-    connect(move_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Move);
-            });
-    connect(copy_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Copy);
-            });
-    connect(rotate_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Rotate);
-            });
-    connect(scale_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Scale);
-            });
-    connect(mirror_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Mirror);
-            });
-    connect(offset_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Offset);
-            });
-    connect(trim_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Trim);
-            });
-    connect(extend_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Extend);
-            });
-    connect(break_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Break);
-            });
-    connect(join_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Join);
-            });
-    connect(explode_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Explode);
-            });
-    connect(stretch_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Stretch);
-            });
-    connect(lengthen_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Lengthen);
-            });
-    connect(polyline_edit_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::PolylineEdit);
-            });
-    connect(spline_edit_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::SplineEdit);
-            });
     configureGripAction(grip_action);
-    connect(fillet_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Fillet);
-            });
-    connect(chamfer_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Chamfer);
-            });
-    connect(blend_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Blend);
-            });
-    connect(align_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Align);
-            });
-    connect(array_rect_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::ArrayRect);
-            });
-    connect(array_polar_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::ArrayPolar);
-            });
-    connect(array_path_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::ArrayPath);
-            });
-    connect(array_edit_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::ArrayEdit);
-            });
-    modify_panel->addLargeAction(move_action);
-    modify_panel->addLargeAction(copy_action);
-    modify_panel->addLargeAction(rotate_action);
-    modify_panel->addLargeAction(scale_action);
-    modify_panel->addLargeAction(mirror_action);
-    modify_panel->addLargeAction(trim_action);
-    modify_panel->addLargeAction(extend_action);
-    modify_panel->addLargeAction(break_action);
-    modify_panel->addLargeAction(join_action);
-    modify_panel->addLargeAction(explode_action);
-    modify_panel->addLargeAction(stretch_action);
-    modify_panel->addLargeAction(lengthen_action);
-    modify_panel->addLargeAction(polyline_edit_action);
-    modify_panel->addLargeAction(spline_edit_action);
     modify_panel->addLargeAction(grip_action, QToolButton::MenuButtonPopup);
-    modify_panel->addLargeAction(fillet_action);
-    modify_panel->addLargeAction(chamfer_action);
-    modify_panel->addLargeAction(blend_action);
-    modify_panel->addLargeAction(align_action);
-    modify_panel->addLargeAction(array_rect_action);
-    modify_panel->addLargeAction(array_polar_action);
-    modify_panel->addLargeAction(array_path_action);
-    modify_panel->addLargeAction(array_edit_action);
-    modify_panel->addLargeAction(offset_action);
+    modify_panel->addLargeAction(
+        createToolAction(tr("圆角"), VpIconType::Fillet, VpToolMode::Fillet, "modify.fillet"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("倒角"), VpIconType::Chamfer, VpToolMode::Chamfer, "modify.chamfer"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("混接曲线"), VpIconType::Blend, VpToolMode::Blend, "modify.blend"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("对齐"), VpIconType::Align, VpToolMode::Align, "modify.align"));
+    modify_panel->addLargeAction(createToolAction(tr("矩形阵列"), VpIconType::ArrayRect,
+                                                  VpToolMode::ArrayRect, "modify.array_rect"));
+    modify_panel->addLargeAction(createToolAction(tr("环形阵列"), VpIconType::ArrayPolar,
+                                                  VpToolMode::ArrayPolar, "modify.array_polar"));
+    modify_panel->addLargeAction(createToolAction(tr("路径阵列"), VpIconType::ArrayPath,
+                                                  VpToolMode::ArrayPath, "modify.array_path"));
+    modify_panel->addLargeAction(createToolAction(tr("编辑阵列"), VpIconType::ArrayEdit,
+                                                  VpToolMode::ArrayEdit, "modify.array_edit"));
+    modify_panel->addLargeAction(
+        createToolAction(tr("偏移"), VpIconType::Offset, VpToolMode::Offset, "modify.offset"));
 
     configureBooleanPanel(modify_category);
     configureQuickOperationPanel(modify_category);
@@ -446,26 +248,13 @@ void VpCadMainWindow::createRibbon()
     configureViewOptions(view_category);
 
     SARibbonPanel* annotation_panel = annotate_category->addPanel(tr("标注"));
-    QAction* dimension_action = createAction(tr("线性标注"), VpIconType::Dimension);
-    QAction* text_action = createAction(tr("文字"), VpIconType::Text);
-    QAction* hatch_action = createAction(tr("填充"), VpIconType::Hatch);
-    registerShortcutAction(dimension_action, QStringLiteral("annotation.dimension_linear"));
-    registerShortcutAction(text_action, QStringLiteral("annotation.text"));
-    registerShortcutAction(hatch_action, QStringLiteral("annotation.hatch"));
-    registerToolAction(dimension_action, VpToolMode::LinearDimension);
-    registerToolAction(text_action, VpToolMode::Text);
-    registerToolAction(hatch_action, VpToolMode::Hatch);
-    connect(dimension_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::LinearDimension);
-            });
-    connect(text_action, &QAction::triggered, this, &VpCadMainWindow::beginTextCommand);
-    connect(hatch_action, &QAction::triggered, this,
-            [this]()
-            {
-                m_workspace->viewport()->setToolMode(VpToolMode::Hatch);
-            });
+    QAction* dimension_action =
+        createToolAction(tr("线性标注"), VpIconType::Dimension, VpToolMode::LinearDimension,
+                         "annotation.dimension_linear");
+    QAction* text_action =
+        createToolAction(tr("文字"), VpIconType::Text, VpToolMode::Text, "annotation.text");
+    QAction* hatch_action =
+        createToolAction(tr("填充"), VpIconType::Hatch, VpToolMode::Hatch, "annotation.hatch");
     annotation_panel->addLargeAction(dimension_action);
     configureDimensionPanel(annotation_panel);
     annotation_panel->addLargeAction(text_action);
@@ -554,6 +343,27 @@ void VpCadMainWindow::createRibbon()
 
     ribbon->setPanelToolButtonIconSize(QSize(28, 28), QSize(28, 28));
     ribbon->setCurrentIndex(1);
+}
+
+QAction* VpCadMainWindow::createToolAction(const QString& text, VpIconType icon_type,
+                                           VpToolMode mode, const char* command_id)
+{
+    QAction* action = createAction(text, icon_type);
+    registerShortcutAction(action, QString::fromLatin1(command_id));
+    registerToolAction(action, mode);
+    if (mode == VpToolMode::Text)
+    {
+        connect(action, &QAction::triggered, this, &VpCadMainWindow::beginTextCommand);
+    }
+    else
+    {
+        connect(action, &QAction::triggered, this,
+                [this, mode]()
+                {
+                    m_workspace->viewport()->setToolMode(mode);
+                });
+    }
+    return action;
 }
 
 void VpCadMainWindow::registerToolAction(QAction* action, VpToolMode tool_mode)

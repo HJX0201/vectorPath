@@ -80,16 +80,7 @@ void VpCadViewport::setToolMode(VpToolMode tool_mode)
     {
         m_last_tool_mode = tool_mode;
     }
-    m_first_point.reset();
-    m_command_start_point.reset();
-    m_line_segment_count = 0;
-    m_input_points.clear();
-    m_polyline_bulges.clear();
-    m_polyline_start_widths.clear();
-    m_polyline_end_widths.clear();
-    m_polyline_arc_point.reset();
-    m_spline_edit_control_index.reset();
-    m_polyline_arc_mode = false;
+    resetCommandInput();
     m_polyline_start_width = 0.0;
     m_polyline_end_width = 0.0;
     m_reference_entity_id.reset();
@@ -291,10 +282,8 @@ VpToolMode VpCadViewport::toolMode() const noexcept
     return m_tool_mode;
 }
 
-void VpCadViewport::cancelCommand()
+void VpCadViewport::resetCommandInput()
 {
-    cancelGripDrag();
-    m_drafting_state.clearTrackingPoints();
     m_first_point.reset();
     m_command_start_point.reset();
     m_line_segment_count = 0;
@@ -305,6 +294,13 @@ void VpCadViewport::cancelCommand()
     m_polyline_arc_point.reset();
     m_spline_edit_control_index.reset();
     m_polyline_arc_mode = false;
+}
+
+void VpCadViewport::cancelCommand()
+{
+    cancelGripDrag();
+    m_drafting_state.clearTrackingPoints();
+    resetCommandInput();
     m_curve_reference_ids.clear();
     m_tool_mode = VpToolMode::Select;
     emit toolModeChanged(m_tool_mode);

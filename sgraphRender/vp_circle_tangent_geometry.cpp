@@ -85,17 +85,6 @@ VpLineEquation lineEquation(const VpCurveSupport& support)
     return {normal_x, normal_y, (normal_x * support.first.x) + (normal_y * support.first.y)};
 }
 
-// 把角度归一化到 [0,360)。
-double normalizedAngle(double angle)
-{
-    double result = std::fmod(angle, 360.0);
-    if (result < 0.0)
-    {
-        result += 360.0;
-    }
-    return result;
-}
-
 // 判断点是否落在圆弧上。
 bool pointOnArc(const VpCurveSupport& support, const VpPoint2d& point)
 {

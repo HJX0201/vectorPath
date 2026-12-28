@@ -10,14 +10,10 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
-#include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -90,81 +86,24 @@ void VpCadMainWindow::showDimensionStyleManager()
         suppress_zeros_check->setChecked(style->suppress_trailing_zeros);
         current_label->setText(tr("当前标注样式：%1").arg(m_document->currentDimensionStyleName()));
     };
-    const auto refresh = [this, style_combo, load_style]()
+    const auto save_style = [this, name_edit, text_height_box, arrow_size_box, overall_scale_box,
+                             linear_scale_box, linear_precision_box, angular_precision_box,
+                             prefix_edit, suffix_edit, suppress_zeros_check]()
     {
-        const QString selected_name = style_combo->currentText();
-        style_combo->clear();
-        for (const VpDimensionStyleRecord& style : m_document->dimensionStyles())
-        {
-            style_combo->addItem(style.name);
-        }
-        const int selected_index = style_combo->findText(selected_name, Qt::MatchFixedString);
-        style_combo->setCurrentIndex(std::max(0, selected_index));
-        load_style();
+        VpDimensionStyleRecord style;
+        style.name = name_edit->text();
+        style.text_height = text_height_box->value();
+        style.arrow_size = arrow_size_box->value();
+        style.overall_scale = overall_scale_box->value();
+        style.linear_scale = linear_scale_box->value();
+        style.linear_precision = linear_precision_box->value();
+        style.angular_precision = angular_precision_box->value();
+        style.prefix = prefix_edit->text();
+        style.suffix = suffix_edit->text();
+        style.suppress_trailing_zeros = suppress_zeros_check->isChecked();
+        return m_document->addOrUpdateDimensionStyle(style);
     };
-    connect(style_combo, qOverload<int>(&QComboBox::currentIndexChanged), &dialog,
-            [load_style](int)
-            {
-                load_style();
-            });
-
-    auto* action_layout = new QHBoxLayout();
-    auto* save_button = new QPushButton(tr("添加/更新"), &dialog);
-    auto* current_button = new QPushButton(tr("设为当前"), &dialog);
-    auto* delete_button = new QPushButton(tr("删除"), &dialog);
-    action_layout->addWidget(save_button);
-    action_layout->addWidget(current_button);
-    action_layout->addWidget(delete_button);
-    action_layout->addStretch();
-    layout->addLayout(action_layout);
-    connect(save_button, &QPushButton::clicked, &dialog,
-            [this, name_edit, text_height_box, arrow_size_box, overall_scale_box, linear_scale_box,
-             linear_precision_box, angular_precision_box, prefix_edit, suffix_edit,
-             suppress_zeros_check, refresh]()
-            {
-                VpDimensionStyleRecord style;
-                style.name = name_edit->text();
-                style.text_height = text_height_box->value();
-                style.arrow_size = arrow_size_box->value();
-                style.overall_scale = overall_scale_box->value();
-                style.linear_scale = linear_scale_box->value();
-                style.linear_precision = linear_precision_box->value();
-                style.angular_precision = angular_precision_box->value();
-                style.prefix = prefix_edit->text();
-                style.suffix = suffix_edit->text();
-                style.suppress_trailing_zeros = suppress_zeros_check->isChecked();
-                if (!m_document->addOrUpdateDimensionStyle(style))
-                {
-                    VpDialogService::warning(this, tr("标注样式"), tr("样式参数无效。"));
-                    return;
-                }
-                refresh();
-            });
-    connect(current_button, &QPushButton::clicked, &dialog,
-            [this, style_combo, refresh]()
-            {
-                if (m_document->setCurrentDimensionStyle(style_combo->currentText()))
-                {
-                    refresh();
-                }
-            });
-    connect(delete_button, &QPushButton::clicked, &dialog,
-            [this, style_combo, refresh]()
-            {
-                if (!m_document->removeDimensionStyle(style_combo->currentText()))
-                {
-                    VpDialogService::warning(
-                        this, tr("标注样式"),
-                        tr("Standard、当前样式或已被标注引用的样式不能删除。"));
-                    return;
-                }
-                refresh();
-            });
-    auto* close_buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
-    connect(close_buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(close_buttons);
-    refresh();
-    dialog.exec();
+    execStyleManager(dialog, layout, style_combo, VpStyleKind::Dimension, load_style, save_style);
 }
 
 bool VpCadMainWindow::executeDimensionStyleCommand(const QString& command)

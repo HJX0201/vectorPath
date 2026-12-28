@@ -76,6 +76,7 @@
     <ClInclude Include="vp_document_style_io.h" />
     <ClInclude Include="vp_hatch_binary_io.h" />
     <ClInclude Include="vp_entity_binary_io.h" />
+    <ClInclude Include="vp_point_binary_io.h" />
     <ClInclude Include="vp_layer_record.h" />
     <ClInclude Include="vp_plot_style_table.h" />
     <ClInclude Include="vp_document_audit.h" />

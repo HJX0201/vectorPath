@@ -13,13 +13,6 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
-// 把角度归一化到 [0,360)。
-double normalizedAngle(double angle)
-{
-    const double result = std::fmod(angle, 360.0);
-    return result < 0.0 ? result + 360.0 : result;
-}
-
 // 延长或缩短直线的某一端。
 bool lengthenedLine(const VpLineEntity& source, bool edit_start, const VpPoint2d& destination,
                     VpLineEntity& result)

@@ -34,37 +34,18 @@ struct VpSnapCircle
     bool is_clockwise = false;
 };
 
-// 把角度归一化到 [0,360)。
-double normalizedAngle(double angle)
-{
-    double result = std::fmod(angle, 360.0);
-    if (result < 0.0)
-    {
-        result += 360.0;
-    }
-    return result;
-}
-
 // 计算点到圆心的方位角。
 double pointAngle(const VpPoint2d& center, const VpPoint2d& point)
 {
     return normalizedAngle(std::atan2(point.y - center.y, point.x - center.x) * 180.0 / kPi);
 }
 
-// 判断角度是否落在圆弧范围内。
-bool angleOnArc(double angle, double start_angle, double end_angle, bool is_clockwise)
-{
-    const double span =
-        normalizedAngle(is_clockwise ? start_angle - end_angle : end_angle - start_angle);
-    const double offset = normalizedAngle(is_clockwise ? start_angle - angle : angle - start_angle);
-    return offset <= span + 1.0e-7;
-}
-
 // 判断点是否落在捕捉曲线上。
 bool pointOnCurve(const VpSnapCircle& circle, const VpPoint2d& point)
 {
-    return !circle.is_arc || angleOnArc(pointAngle(circle.center, point), circle.start_angle,
-                                        circle.end_angle, circle.is_clockwise);
+    return !circle.is_arc ||
+           angleOnDirectedArc(pointAngle(circle.center, point), circle.start_angle,
+                              circle.end_angle, circle.is_clockwise);
 }
 
 // 按极坐标计算点。

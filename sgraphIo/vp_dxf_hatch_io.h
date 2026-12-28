@@ -4,7 +4,6 @@
 #include "vp_entity.h"
 #include "vp_result.h"
 
-#include <QString>
 #include <vector>
 
 class QTextStream;

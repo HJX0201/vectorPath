@@ -10,36 +10,6 @@ namespace Vp
 namespace
 {
 
-constexpr double kPi = 3.14159265358979323846;
-
-// 把角度归一化到 [0,360)。
-double normalizedAngle(double angle)
-{
-    const double result = std::fmod(angle, 360.0);
-    return result < 0.0 ? result + 360.0 : result;
-}
-
-// 计算逆时针扫掠角。
-double counterClockwiseSpan(double start_angle, double end_angle)
-{
-    return normalizedAngle(end_angle - start_angle);
-}
-
-// 判断角度是否落在圆弧范围内。
-bool angleOnArc(double angle, const VpArcEntity& arc)
-{
-    return counterClockwiseSpan(arc.start_angle, angle) <=
-           counterClockwiseSpan(arc.start_angle, arc.end_angle) + 1.0e-8;
-}
-
-// 按角度计算圆弧上的点。
-VpPoint2d arcPoint(const VpArcEntity& arc, double angle)
-{
-    const double radians = angle * kPi / 180.0;
-    return {arc.center.x + (arc.radius * std::cos(radians)),
-            arc.center.y + (arc.radius * std::sin(radians))};
-}
-
 struct VpFilletCandidate
 {
     VpPoint2d center;
@@ -78,37 +48,6 @@ void appendCandidateCenters(const VpPoint2d& line_origin, const VpPoint2d& line_
             centers.push_back(center);
         }
     }
-}
-
-// 求两圆交点。
-std::vector<VpPoint2d> circleIntersections(const VpPoint2d& first_center, double first_radius,
-                                           const VpPoint2d& second_center, double second_radius)
-{
-    std::vector<VpPoint2d> points;
-    const double center_distance = distance(first_center, second_center);
-    if (center_distance <= 1.0e-9 || center_distance > first_radius + second_radius + 1.0e-9 ||
-        center_distance < std::abs(first_radius - second_radius) - 1.0e-9)
-    {
-        return points;
-    }
-    const double along = ((first_radius * first_radius) - (second_radius * second_radius) +
-                          (center_distance * center_distance)) /
-                         (2.0 * center_distance);
-    const double height_squared = (first_radius * first_radius) - (along * along);
-    if (height_squared < -1.0e-9)
-    {
-        return points;
-    }
-    const double unit_x = (second_center.x - first_center.x) / center_distance;
-    const double unit_y = (second_center.y - first_center.y) / center_distance;
-    const VpPoint2d base{first_center.x + (along * unit_x), first_center.y + (along * unit_y)};
-    const double height = std::sqrt(std::max(0.0, height_squared));
-    points.push_back({base.x - (height * unit_y), base.y + (height * unit_x)});
-    if (height > 1.0e-8)
-    {
-        points.push_back({base.x + (height * unit_y), base.y - (height * unit_x)});
-    }
-    return points;
 }
 
 // 取出曲线的圆心与半径。
@@ -185,8 +124,8 @@ bool curveCurveFillet(const VpEntityRecord& first_source, const VpEntityRecord& 
     {
         for (double second_offset : second_offsets)
         {
-            for (const VpPoint2d& center :
-                 circleIntersections(first_center, first_offset, second_center, second_offset))
+            for (const VpPoint2d& center : circleCircleIntersections(
+                     first_center, first_offset, second_center, second_offset, 1.0e-9))
             {
                 const double first_distance = distance(first_center, center);
                 const double second_distance = distance(second_center, center);
@@ -198,11 +137,11 @@ bool curveCurveFillet(const VpEntityRecord& first_source, const VpEntityRecord& 
                                                second_center.y + ((center.y - second_center.y) *
                                                                   second_radius / second_distance)};
                 if ((first_source.type == VpEntityType::Arc &&
-                     !angleOnArc(entityAngleDegrees(first_center, first_tangent),
-                                 std::get<VpArcEntity>(first_source.geometry))) ||
+                     !angleOnCounterClockwiseArc(entityAngleDegrees(first_center, first_tangent),
+                                                 std::get<VpArcEntity>(first_source.geometry))) ||
                     (second_source.type == VpEntityType::Arc &&
-                     !angleOnArc(entityAngleDegrees(second_center, second_tangent),
-                                 std::get<VpArcEntity>(second_source.geometry))))
+                     !angleOnCounterClockwiseArc(entityAngleDegrees(second_center, second_tangent),
+                                                 std::get<VpArcEntity>(second_source.geometry))))
                 {
                     continue;
                 }
@@ -286,8 +225,8 @@ bool curveFillet(const VpEntityRecord& line_source, const VpEntityRecord& curve_
                 curve_center.x + ((center.x - curve_center.x) * curve_radius / center_distance),
                 curve_center.y + ((center.y - curve_center.y) * curve_radius / center_distance)};
             if (curve_source.type == VpEntityType::Arc &&
-                !angleOnArc(entityAngleDegrees(curve_center, curve_tangent),
-                            std::get<VpArcEntity>(curve_source.geometry)))
+                !angleOnCounterClockwiseArc(entityAngleDegrees(curve_center, curve_tangent),
+                                            std::get<VpArcEntity>(curve_source.geometry)))
             {
                 continue;
             }

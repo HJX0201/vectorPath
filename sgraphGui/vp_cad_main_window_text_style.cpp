@@ -12,7 +12,6 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -20,6 +19,89 @@
 
 namespace Vp
 {
+
+void VpCadMainWindow::execStyleManager(QDialog& dialog, QVBoxLayout* layout, QComboBox* style_combo,
+                                       VpStyleKind kind, const std::function<void()>& load_style,
+                                       const std::function<bool()>& save_style)
+{
+    const bool is_dimension = kind == VpStyleKind::Dimension;
+    const QString title = is_dimension ? tr("标注样式") : tr("文字样式");
+    const auto refresh = [this, style_combo, load_style, is_dimension]()
+    {
+        const QString selected_name = style_combo->currentText();
+        style_combo->clear();
+        const auto populate = [style_combo](const auto& styles)
+        {
+            for (const auto& style : styles)
+            {
+                style_combo->addItem(style.name);
+            }
+        };
+        if (is_dimension)
+        {
+            populate(m_document->dimensionStyles());
+        }
+        else
+        {
+            populate(m_document->textStyles());
+        }
+        const int selected_index = style_combo->findText(selected_name, Qt::MatchFixedString);
+        style_combo->setCurrentIndex(std::max(0, selected_index));
+        load_style();
+    };
+    connect(style_combo, qOverload<int>(&QComboBox::currentIndexChanged), &dialog, load_style);
+
+    auto* action_layout = new QHBoxLayout();
+    auto* save_button = new QPushButton(tr("添加/更新"), &dialog);
+    auto* current_button = new QPushButton(tr("设为当前"), &dialog);
+    auto* delete_button = new QPushButton(tr("删除"), &dialog);
+    action_layout->addWidget(save_button);
+    action_layout->addWidget(current_button);
+    action_layout->addWidget(delete_button);
+    action_layout->addStretch();
+    layout->addLayout(action_layout);
+    connect(save_button, &QPushButton::clicked, &dialog,
+            [this, save_style, refresh, title]()
+            {
+                if (!save_style())
+                {
+                    VpDialogService::warning(this, title, tr("样式参数无效。"));
+                    return;
+                }
+                refresh();
+            });
+    connect(current_button, &QPushButton::clicked, &dialog,
+            [this, style_combo, refresh, is_dimension]()
+            {
+                const QString name = style_combo->currentText();
+                if (is_dimension ? m_document->setCurrentDimensionStyle(name)
+                                 : m_document->setCurrentTextStyle(name))
+                {
+                    refresh();
+                }
+            });
+    connect(delete_button, &QPushButton::clicked, &dialog,
+            [this, style_combo, refresh, is_dimension, title]()
+            {
+                const QString name = style_combo->currentText();
+                const bool removed = is_dimension ? m_document->removeDimensionStyle(name)
+                                                  : m_document->removeTextStyle(name);
+                if (!removed)
+                {
+                    VpDialogService::warning(
+                        this, title,
+                        is_dimension ? tr("Standard、当前样式或已被标注引用的样式不能删除。")
+                                     : tr("Standard、当前样式或已被实体引用的样式不能删除。"));
+                    return;
+                }
+                refresh();
+            });
+    auto* close_buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    connect(close_buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(close_buttons);
+    refresh();
+    dialog.exec();
+}
 
 void VpCadMainWindow::showTextStyleManager()
 {
@@ -74,77 +156,20 @@ void VpCadMainWindow::showTextStyleManager()
         italic_check->setChecked(style->is_italic);
         current_label->setText(tr("当前文字样式：%1").arg(m_document->currentTextStyleName()));
     };
-    const auto refresh = [this, style_combo, load_style]()
+    const auto save_style = [this, name_edit, font_combo, height_box, width_box, oblique_box,
+                             bold_check, italic_check]()
     {
-        const QString selected_name = style_combo->currentText();
-        style_combo->clear();
-        for (const VpTextStyleRecord& style : m_document->textStyles())
-        {
-            style_combo->addItem(style.name);
-        }
-        const int selected_index = style_combo->findText(selected_name, Qt::MatchFixedString);
-        style_combo->setCurrentIndex(std::max(0, selected_index));
-        load_style();
+        VpTextStyleRecord style;
+        style.name = name_edit->text();
+        style.font_family = font_combo->currentFont().family();
+        style.fixed_height = height_box->value();
+        style.width_factor = width_box->value();
+        style.oblique_angle = oblique_box->value();
+        style.is_bold = bold_check->isChecked();
+        style.is_italic = italic_check->isChecked();
+        return m_document->addOrUpdateTextStyle(style);
     };
-    connect(style_combo, qOverload<int>(&QComboBox::currentIndexChanged), &dialog,
-            [load_style](int)
-            {
-                load_style();
-            });
-
-    auto* action_layout = new QHBoxLayout();
-    auto* save_button = new QPushButton(tr("添加/更新"), &dialog);
-    auto* current_button = new QPushButton(tr("设为当前"), &dialog);
-    auto* delete_button = new QPushButton(tr("删除"), &dialog);
-    action_layout->addWidget(save_button);
-    action_layout->addWidget(current_button);
-    action_layout->addWidget(delete_button);
-    action_layout->addStretch();
-    layout->addLayout(action_layout);
-    connect(save_button, &QPushButton::clicked, &dialog,
-            [this, name_edit, font_combo, height_box, width_box, oblique_box, bold_check,
-             italic_check, refresh]()
-            {
-                VpTextStyleRecord style;
-                style.name = name_edit->text();
-                style.font_family = font_combo->currentFont().family();
-                style.fixed_height = height_box->value();
-                style.width_factor = width_box->value();
-                style.oblique_angle = oblique_box->value();
-                style.is_bold = bold_check->isChecked();
-                style.is_italic = italic_check->isChecked();
-                if (!m_document->addOrUpdateTextStyle(style))
-                {
-                    VpDialogService::warning(this, tr("文字样式"), tr("样式参数无效。"));
-                    return;
-                }
-                refresh();
-            });
-    connect(current_button, &QPushButton::clicked, &dialog,
-            [this, style_combo, refresh]()
-            {
-                if (m_document->setCurrentTextStyle(style_combo->currentText()))
-                {
-                    refresh();
-                }
-            });
-    connect(delete_button, &QPushButton::clicked, &dialog,
-            [this, style_combo, refresh]()
-            {
-                if (!m_document->removeTextStyle(style_combo->currentText()))
-                {
-                    VpDialogService::warning(
-                        this, tr("文字样式"),
-                        tr("Standard、当前样式或已被实体引用的样式不能删除。"));
-                    return;
-                }
-                refresh();
-            });
-    auto* close_buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
-    connect(close_buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(close_buttons);
-    refresh();
-    dialog.exec();
+    execStyleManager(dialog, layout, style_combo, VpStyleKind::Text, load_style, save_style);
 }
 
 bool VpCadMainWindow::executeTextStyleCommand(const QString& command)
