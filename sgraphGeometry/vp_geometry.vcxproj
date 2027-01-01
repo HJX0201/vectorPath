@@ -21,10 +21,12 @@
   <PropertyGroup Label="Globals">
     <ProjectGuid>{4978BDD5-33B7-5F69-B674-2D52A073C67C}</ProjectGuid>
     <ProjectName>smartGeometry</ProjectName>
-    <Keyword>QtVS_v304</Keyword>
+    <Keyword Condition="'$(VpCoreOnly)' != 'true'">QtVS_v304</Keyword>
+    <Keyword Condition="'$(VpCoreOnly)' == 'true'">Win32Proj</Keyword>
     <RootNamespace>Vp</RootNamespace>
     <VpTargetName>smartGeometry</VpTargetName>
-    <VpUseQt>true</VpUseQt>
+    <VpUseQt Condition="'$(VpCoreOnly)' != 'true'">true</VpUseQt>
+    <VpUseQt Condition="'$(VpCoreOnly)' == 'true'">false</VpUseQt>
   </PropertyGroup>
   <Import Project="..\sgraphBuildTools\vp_defaults.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -37,24 +39,43 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
-    <Import Project="$(QtMsBuild)\qt_defaults.props" Condition="Exists('$(QtMsBuild)\qt_defaults.props')" />
+    <Import Project="$(QtMsBuild)\qt_defaults.props" Condition="'$(VpUseQt)' == 'true' and Exists('$(QtMsBuild)\qt_defaults.props')" />
   </ImportGroup>
   <PropertyGroup Label="QtSettings">
     <VpIncludeDirs>$(VpRootDir)sgraphGeometry;$(VpRootDir)sgraphCore;$(VpRootDir)sgraphThirdParty\Clipper2\Clipper2Lib\include</VpIncludeDirs>
     <VpDefinitions>CLIPPER2_MAX_DECIMAL_PRECISION=8</VpDefinitions>
-    <QtModules>core;gui</QtModules>
+    <QtModules Condition="'$(VpUseQt)' == 'true'">core;gui</QtModules>
   </PropertyGroup>
   <ImportGroup Label="PropertySheets">
     <Import Project="..\sgraphBuildTools\vp_common.props" />
-    <Import Project="$(QtMsBuild)\Qt.props" Condition="Exists('$(QtMsBuild)\Qt.props')" />
+    <Import Project="$(QtMsBuild)\Qt.props" Condition="'$(VpUseQt)' == 'true' and Exists('$(QtMsBuild)\Qt.props')" />
   </ImportGroup>
   <ItemGroup>
+    <ClCompile Include="vp_drafting_state.cpp" />
+    <ClCompile Include="vp_geometry_types.cpp" />
+    <ClCompile Include="vp_standard_shape.cpp" />
+    <ClCompile Include="vp_polygon_boolean.cpp" />
+    <ClCompile Include="vp_polygon_geometry.cpp" />
+    <ClCompile Include="vp_spline_geometry.cpp" />
+    <ClCompile Include="vp_ellipse_geometry.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="vp_drafting_state.h" />
+    <ClInclude Include="vp_geometry_types.h" />
+    <ClInclude Include="vp_curve_entities.h" />
+    <ClInclude Include="vp_standard_shape.h" />
+    <ClInclude Include="vp_polygon_boolean.h" />
+    <ClInclude Include="vp_polygon_geometry.h" />
+    <ClInclude Include="vp_spline_geometry.h" />
+    <ClInclude Include="vp_ellipse_geometry.h" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(VpUseQt)' == 'true'">
     <ClCompile Include="vp_qt_geometry.cpp" />
     <ClCompile Include="vp_dimension_geometry.cpp" />
     <ClCompile Include="vp_hatch_geometry.cpp" />
     <ClCompile Include="vp_toolpath.cpp" />
   </ItemGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(VpUseQt)' == 'true'">
     <ClInclude Include="vp_qt_geometry.h" />
     <ClInclude Include="vp_qt_text.h" />
     <ClInclude Include="vp_entity.h" />
@@ -63,14 +84,18 @@
     <ClInclude Include="vp_toolpath.h" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="vp_geometry_core.vcxproj">
-      <Project>{64850208-FEAB-5B2C-82B8-7722ED641D62}</Project>
+    <ProjectReference Include="..\sgraphCore\vp_core.vcxproj">
+      <Project>{387E7461-62C9-5522-8E10-B5D761D7E8A5}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="..\sgraphThirdParty\vp_clipper2.vcxproj">
+      <Project>{F3A8AEB8-7BAF-53AA-A39A-20BD883F05F3}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
-    <Import Project="$(QtMsBuild)\qt.targets" Condition="Exists('$(QtMsBuild)\qt.targets')" />
+    <Import Project="$(QtMsBuild)\qt.targets" Condition="'$(VpUseQt)' == 'true' and Exists('$(QtMsBuild)\qt.targets')" />
     <Import Project="..\sgraphBuildTools\vp_build.targets" />
   </ImportGroup>
 </Project>

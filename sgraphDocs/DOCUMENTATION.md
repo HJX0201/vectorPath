@@ -25,7 +25,7 @@
 vectorPath 是 Windows 二维 CAD/CAM 学习与技术展示项目，覆盖二维实体、交互式绘图与修改、图层与样式、文档事务、撤销重做、恢复审计、多格式 IO、精确颜色位图矢量化、刀路排序与仿真，以及 Windows 多架构构建与部署。
 
 - 技术栈：C++17、Qt 5.12.10、Visual Studio/MSBuild 与 Qt/MSBuild；实体由 QPainter 在 QOpenGLWidget 上绘制。运行版本 `0.2.0-alpha.1`，许可证为 source-available，不等同 OSI 开源。
-- 构建：根解决方案 `vectorPath.sln` 覆盖 Win32/x64 的 Debug/Release；桌面输出在 `build/msbuild/<位数>/<配置>`，纯核心在 `build/msbuild/core/<位数>/<配置>`；`/p:VpCoreOnly=true` 只构建 Core、GeometryCore 与 Clipper2，不查找 Qt。
+- 构建：根解决方案 `vectorPath.sln` 覆盖 Win32/x64 的 Debug/Release；桌面输出在 `build/msbuild/<位数>/<配置>`，纯核心在 `build/msbuild/core/<位数>/<配置>`；`/p:VpCoreOnly=true` 在几何工程中仅构建纯 C++ 部分及其依赖，不查找 Qt。
 - 范围：`ACAD.3D.MODEL`、`ACAD.3D.EDIT`、`ACAD.3D.VISUALIZE` 保持 `out_of_scope`；当前只有模型空间，没有图纸空间或布局视口，输出侧仅保留 CTB/STB 样式管理，页面设置、打印与 PDF 发布未实现。
 - 渲染与数据库边界：不是完整 AutoCAD 数据库或完整 DWG 兼容实现；没有 GPU/VBO 批渲染管线，OpenGL 只提供上下文与 FBO，实体仍逐类经 QPainter 绘制。
 - 并发与 IO 边界：`VpCadDocument` 非线程安全，只在 GUI 线程修改；位图算法内部并行不等于界面异步；DWG 依赖同步 LibreDWG 子进程转换，默认最长等待 120 秒；DXF 导入尚不是完整原子操作；撤销历史没有内存预算，保存点只有 `modified` 布尔值。
@@ -36,8 +36,7 @@ vectorPath 是 Windows 二维 CAD/CAM 学习与技术展示项目，覆盖二维
 
 ```mermaid
 flowchart LR
-    Core["smartCore（纯 C++）"] --> GeometryCore["smartGeometryCore（纯 C++）"]
-    GeometryCore --> Geometry["smartGeometry（Qt 聚合）"]
+    Core["smartCore（纯 C++）"] --> Geometry["smartGeometry（几何算法与桌面适配）"]
     Core --> Document["smartDocument"]
     Geometry --> Document
     Geometry --> Commands["smartCommands"]
@@ -55,13 +54,13 @@ flowchart LR
     Io --> Gui
     Render --> Gui
     Gui --> App["vectorPath.exe"]
-    Clipper2["Clipper2（私有算法依赖）"] --> GeometryCore
+    Clipper2["Clipper2（私有算法依赖）"] --> Geometry
     Ribbon["SARibbon 2.9.0"] --> Gui
     ADS["Qt ADS 4.4.1"] --> Gui
 ```
 
 - 基础层不依赖 GUI；Geometry 不持有文档；Document 不依赖视口；IO 通过文档公开接口或中间值结构工作。
-- `smartGeometryCore` 只编译一份纯算法，桌面 `smartGeometry` 通过工程引用复用；Qt 点/文本适配编入桌面聚合，纯核心不包含 Qt 适配头。
+- `smartGeometry` 在同一工程中编译几何算法。桌面模式额外包含 Qt 点和文本适配，纯核心模式跳过 Qt 相关文件和构建工具。
 - `VpCadViewport` 与 `VpCadMainWindow` 在运行时仍承担较多命令编排，属于已知职责集中点，不得用新增反向编译依赖继续扩大。
 
 ### 3. 模块职责
@@ -88,10 +87,10 @@ flowchart LR
 
 | 目录 | 代表文件 | 职责 | 依赖 |
 | --- | --- | --- | --- |
-| `sgraphGeometry/` | `vp_geometry_types.h`、`vp_curve_entities.h` | `VpPoint2d`、`distance()` 与六种纯曲线实体（Line/Circle/Arc/Polyline/Spline/Ellipse）的唯一定义 | `smartCore`、Clipper2、Qt（仅桌面聚合） |
+| `sgraphGeometry/` | `vp_geometry_types.h`、`vp_curve_entities.h` | `VpPoint2d`、`distance()` 与六种纯曲线实体（Line/Circle/Arc/Polyline/Spline/Ellipse）的唯一定义 | `smartCore`、Clipper2、Qt（仅桌面模式） |
 |  | `vp_entity.h` | 实体枚举、含 QString/QColor 的其余实体、`VpEntityRecord`、关联阵列与稳定 ID |  |
 |  | `vp_polygon_boolean`、`vp_spline_geometry`、`vp_ellipse_geometry`、`vp_standard_shape`、`vp_toolpath` | Clipper2 布尔运算、样条与椭圆求值、标准形状顶点、刀路排序 |  |
-|  | `vp_geometry_core.vcxproj` / `vp_geometry.vcxproj` | `smartGeometryCore`（无 Qt、始终构建）与 `smartGeometry`（桌面聚合，含标注、填充检查、Qt 适配） |  |
+|  | `vp_geometry.vcxproj` | `smartGeometry` 支持完整桌面构建和无 Qt 纯核心构建 |  |
 
 #### sgraphDocument
 
@@ -218,16 +217,15 @@ vectorPath 按原计划逐步抽离 C++17 核心，并将少量辅助实现收�
 
 ### 构建边界与依赖
 
-下图箭头表示“依赖”。`sgraphGeometry` 通过两个目标的显式源列表区分纯核心和 Qt 桌面
-实现，桌面直接链接复用纯算法，没有复制类型或算法。
+下图箭头表示“依赖”。`smartGeometry` 的两种构建模式共用纯算法源文件，
+分别在桌面和纯核心输出目录生成 `lib/smartGeometry.lib`。
 
 ```mermaid
 flowchart TD
     App["vectorPath / smartGui / smartRender"] --> Document["smartDocument / smartCommands / smartIo（Qt）"]
-    Document --> Geometry["smartGeometry（桌面几何与Qt基础适配）"]
-    Geometry --> GeometryCore["smartGeometryCore（纯几何与辅助绘图状态）"]
-    GeometryCore --> Core["smartCore（纯C++头文件接口）"]
-    GeometryCore --> Clipper["Clipper2（私有算法依赖）"]
+    Document --> Geometry["smartGeometry（几何算法与桌面适配）"]
+    Geometry --> Core["smartCore（纯C++头文件接口）"]
+    Geometry --> Clipper["Clipper2（私有算法依赖）"]
 ```
 
 根 `vectorPath.sln` 是唯一的构建入口；各模块 `.vcxproj` 显式登记源文件和依赖。
@@ -238,10 +236,10 @@ flowchart TD
 ### 模块职责
 
 - `sgraphCore` / `smartCore`：纯 C++ `VpResult<T>` 和 ID 集合辅助函数，不包含 Qt。
-- `sgraphGeometry` / `smartGeometryCore`：点、六种曲线值结构、标准形状、椭圆/样条、布尔、
+- `sgraphGeometry` / `smartGeometry`：点、六种曲线值结构、标准形状、椭圆/样条、布尔、
   多边形面积与包含判断，以及 `VpDraftingState` 的栅格、旋转、正交、追踪状态和运算。
-- `sgraphGeometry` / `smartGeometry`：仍含 Qt 的文本/颜色实体、标注、填充完整检查和刀路，
-  以及 `vp_qt_geometry.*`、`vp_qt_text.h` 中的点、文本、错误显示适配；这些文件不进入纯目标。
+  桌面模式还包含文本和颜色实体、标注、填充检查和刀路，
+  以及 `vp_qt_geometry.*`、`vp_qt_text.h` 中的点、文本、错误显示适配；这些文件仅在桌面模式下编译。
 - `sgraphDocument`：Qt 文档、图层、样式、事务、历史、恢复和原生持久化；尚未纯化。
 - `sgraphCommands`：命令目录、别名与坐标输入解析；当前仍依赖 Qt 和文档。
 - `sgraphIo`：DXF/DWG/SVG/位图编解码及矢量导入。
@@ -262,9 +260,6 @@ flowchart TD
   完整工具、选择、夹点、预览和事务生命周期还未全部迁移。
 - 文档修改仍通过 `VpDocumentTransaction`；几何精度、容差、文件布局和兼容枚举保持不变。
 - 位图保持精确颜色与四邻域语义，DWG 继续使用隔离的 LibreDWG 外部工具。
-
-合并辅助目录和构建目标不把 Qt 放回纯核心；Qt 代码由桌面目标显式登记。删除的未使用
-命令接口、转发头和未读取的设计数据不再作为功能实现证据。
 
 ### 兼容性边界
 
@@ -515,7 +510,7 @@ Qt SDK 不放入仓库，构建只使用本机已安装的 SDK。纯核心模式
 
 ### 解决方案结构
 
-解决方案包含 12 个原生 `.vcxproj`，按磁盘目录分组，默认构建应用及全部依赖。
+解决方案包含 11 个原生 `.vcxproj`，按磁盘目录分组，默认构建应用及全部依赖。
 各项目共用 `vp_common.props`、`vp_defaults.props` 和 `vp_build.targets`。
 
 ### 命令行构建
@@ -532,10 +527,10 @@ msbuild vectorPath.sln /m /p:Configuration=Debug /p:Platform=Win32
 - 桌面：`build/msbuild/<32或64>/<Debug或Release>`，主程序为 `vectorPath.exe`。
 - 核心：`build/msbuild/core/<32或64>/<Debug或Release>`。
 
-纯核心只构建 `smartCore`、`smartGeometryCore` 与 Clipper2，不查找 Qt：
+单独构建 `smartGeometry` 的纯 C++ 部分及其依赖 `smartCore`、Clipper2 时，使用以下命令跳过 Qt。
 
 ```powershell
-msbuild sgraphGeometry/vp_geometry_core.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:VpCoreOnly=true
+msbuild sgraphGeometry/vp_geometry.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:VpCoreOnly=true
 ```
 
 每个项目默认 `/MP2` 并行编译，可用 `/p:VpCompilerProcesses=N` 覆盖；项目间并行由

@@ -74,7 +74,7 @@ msbuild vectorPath.sln /m /p:Configuration=Debug /p:Platform=Win32
 Qt ADS 与 LibreDWG 工具。如需单独构建无 Qt 的纯几何核心，可执行以下命令。
 
 ```powershell
-msbuild sgraphGeometry/vp_geometry_core.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:VpCoreOnly=true
+msbuild sgraphGeometry/vp_geometry.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:VpCoreOnly=true
 ```
 
 Qt 不在常用路径时设置 `SGRAPH_QT64_DIR`、`SGRAPH_QT32_DIR` 或 `QTDIR`，也可用
@@ -83,20 +83,18 @@ Qt 不在常用路径时设置 `SGRAPH_QT64_DIR`、`SGRAPH_QT32_DIR` 或 `QTDIR`
 
 ## 解决方案中的项目
 
-`vectorPath.sln` 包含 12 个原生 `.vcxproj`，在“解决方案资源管理器”里按磁盘目录分组。
-依赖方向自下而上：`Application → GUI → Render / IO / Commands → Document → Geometry →
-GeometryCore → Core`，第三方组件只在需要它们的模块里被引用。默认构建全部 12 个项目。
+`vectorPath.sln` 包含 11 个原生 `.vcxproj`，在“解决方案资源管理器”里按磁盘目录分组。
+依赖方向自下而上：`Application → GUI → Render / IO / Commands → Document → Geometry → Core`，第三方组件只在需要它们的模块里被引用。默认构建全部 11 个项目。
 
 | 项目 | 目录 | 类型 | 直接依赖 | 说明 |
 | --- | --- | --- | --- | --- |
-| `vectorPath` | `sgraphApp` | 可执行文件 | 其余 11 个自研/第三方项目 | 应用入口：装配 Ribbon 主窗口、主题、翻译与设置迁移；构建后部署 Qt 运行库、Qt ADS 与 LibreDWG。 |
+| `vectorPath` | `sgraphApp` | 可执行文件 | 其余 10 个自研/第三方项目 | 应用入口：装配 Ribbon 主窗口、主题、翻译与设置迁移；构建后部署 Qt 运行库、Qt ADS 与 LibreDWG。 |
 | `smartGui` | `sgraphGui` | 静态库 | smartRender、smartIo、SARibbonBar、qtadvanceddocking-qt5 | 主窗口、Ribbon、停靠面板、属性树、快捷键、对话框与主题管理。 |
 | `smartRender` | `sgraphRender` | 静态库 | smartCommands | OpenGL 视口：绘制、缩放选择、对象捕捉、夹点与各类编辑预览。 |
 | `smartCommands` | `sgraphCommands` | 静态库 | smartDocument | 命令目录、别名、补全，以及绝对/相对/极坐标输入解析。 |
 | `smartIo` | `sgraphIo` | 静态库 | smartDocument、Clipper2 | DXF/DWG/SVG/位图编解码、矢量导入、位图矢量化与填充生成。 |
 | `smartDocument` | `sgraphDocument` | 静态库 | smartGeometry | 文档模型：图元与图层、文字/标注/打印样式、事务与撤销重做、恢复与原生持久化。 |
-| `smartGeometry` | `sgraphGeometry` | 静态库（含 Qt） | smartGeometryCore | 仍依赖 Qt 的几何实现：文字、标注、填充、刀路，以及 Qt 点/文本适配。 |
-| `smartGeometryCore` | `sgraphGeometry` | 静态库（无 Qt） | smartCore、Clipper2 | 纯几何核心：六种曲线实体、标准图形、样条/椭圆、布尔运算、多边形测量与绘图辅助状态。 |
+| `smartGeometry` | `sgraphGeometry` | 静态库 | smartCore、Clipper2 | 曲线、标准图形、布尔运算、多边形测量与绘图辅助。桌面构建还包含标注、填充、刀路及 Qt 点和文本适配。 |
 | `smartCore` | `sgraphCore` | 接口库（仅头文件） | — | `VpResult<T>` 与 ID 集合工具；纯 C++，不产生二进制，其他模块按需包含。 |
 | `Clipper2` | `sgraphThirdParty` | 静态库（无 Qt） | — | 原样引入的多边形布尔库，只在几何核心与 IO 内部使用。 |
 | `SARibbonBar` | `sgraphThirdParty` | 静态库 | — | 原样引入的 Ribbon 控件库（SARibbon 2.9.0）。 |

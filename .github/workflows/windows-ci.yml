@@ -25,7 +25,7 @@ jobs:
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild `
             -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
-          & $msbuild sgraphGeometry/vp_geometry_core.vcxproj /nologo /m /verbosity:minimal `
+          & $msbuild sgraphGeometry/vp_geometry.vcxproj /nologo /m /verbosity:minimal `
             /p:Configuration=${{ matrix.config }} /p:Platform=x64 /p:VpCoreOnly=true
           if ($LASTEXITCODE -ne 0) {
             throw 'Core build failed.'

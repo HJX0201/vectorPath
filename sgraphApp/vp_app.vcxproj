@@ -84,10 +84,6 @@
       <Project>{4978BDD5-33B7-5F69-B674-2D52A073C67C}</Project>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
     </ProjectReference>
-    <ProjectReference Include="..\sgraphGeometry\vp_geometry_core.vcxproj">
-      <Project>{64850208-FEAB-5B2C-82B8-7722ED641D62}</Project>
-      <LinkLibraryDependencies>true</LinkLibraryDependencies>
-    </ProjectReference>
     <ProjectReference Include="..\sgraphCore\vp_core.vcxproj">
       <Project>{387E7461-62C9-5522-8E10-B5D761D7E8A5}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
